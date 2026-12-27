@@ -20,19 +20,19 @@ const Sync = (() => {
   /* Birlikte'deki ilerleme herkesin kendi listesine de işlenir. Tek yönlüdür: kendi listen Birlikte'yi değiştirmez.
      o: Birlikte kaydının önceki hali (yoksa null). tg: bu kişisel kayıt Birlikte'den doğdu. */
   // bütçe: g_{kayıt} belgeleri; kayıt bütün olarak yazılır, son yazan geçerlidir
-  const btDocs = () => new Map([...Object.entries(S.bt.g), ['lim', { lim: S.bt.lim }], ...Object.entries(S.bt.s).map(e => ['s_' + e[0], e[1]]), ...Object.entries(S.bt.va).map(e => ['v_' + e[0], e[1]]), ...(S.bt.nk ? [['nk', S.bt.nk]] : [])].map(([i, e]) => [i, JSON.stringify(e)]));
+  const btDocs = () => new Map([...Object.entries(S.bt.g), ['lim', { lim: S.bt.lim }], ...Object.entries(S.bt.s).map(e => ['s_' + e[0], e[1]]), ...Object.entries(S.bt.va).map(e => ['v_' + e[0], e[1]]), ...Object.entries(S.bt.kr).map(e => ['k_' + e[0], e[1]]), ...(S.bt.nk ? [['nk', S.bt.nk]] : [])].map(([i, e]) => [i, JSON.stringify(e)]));
   const btSet = (id, e) => col.doc('g_' + id).set({ ...e, by: S.me, _t: FV().serverTimestamp() }).catch(fail);
   function btPush() { const now = btDocs(); for (const [i, t] of now) if (bb.get(i) !== t && !(i === 'lim' && !bb.has(i) && t === '{"lim":{}}')) { bb.set(i, t); btSet(i, JSON.parse(t)); } for (const i of [...bb.keys()]) if (!now.has(i)) { bb.delete(i); btSet(i, { del: true }); } }
   function btApply(i, d) {
     if (i === 'lim') { const t = JSON.stringify({ lim: d.lim || {} }); if (btDocs().get('lim') === t) return null; S.bt.lim = d.lim || {}; bb.set('lim', JSON.stringify({ lim: S.bt.lim })); return {}; }
-    const m = i === 'nk' ? ['nk'] : i[1] === '_' ? [i[0] === 's' ? 's' : 'va', i.slice(2)] : null;
+    const m = i === 'nk' ? ['nk'] : i[1] === '_' ? [{ s: 's', k: 'kr' }[i[0]] || 'va', i.slice(2)] : null;
     if (m) { // sabit, varlık/borç, nakit
       const o = m[1] ? S.bt[m[0]] : S.bt, k = m[1] || 'nk', old = o[k], ad = m[1] ? '' : 'Nakit'; if (d.del) { bb.delete(i); if (!old) return null; if (m[1]) delete o[k]; else o[k] = null; return { x: (ad || old.n) + ' silindi' }; }
-      if (m[0] === 's' ? !d.v : !(d.k >= 0)) return null; const e = {}; ['t', 'n', 'c', 'p', 'g', 'v', 'x', 'b', 'k', 'd', 'ts'].forEach(f => { if (d[f] !== undefined) e[f] = d[f]; });
+      if (m[0] === 's' ? !d.v : m[0] === 'kr' ? !(d.ks > 0) : !(d.k >= 0)) return null; const e = {}; ['t', 'n', 'c', 'p', 'g', 'v', 'x', 'b', 'k', 'd', 'ts', 'kr', 'ks', 'so', 'lm', 'a0', 'dt', 'kp'].forEach(f => { if (d[f] !== undefined) e[f] = d[f]; });
       const dz = q => JSON.stringify(q, (_, z) => z && typeof z === 'object' ? Object.fromEntries(Object.entries(z).sort()) : z), ayni = old && dz(old) === dz(e); o[k] = e; bb.set(i, JSON.stringify(e)); return ayni ? null : { x: (ad || e.n) + ' güncellendi' };
     }
     if (d.del) { const e = S.bt.g[i]; bb.delete(i); if (!e) return null; delete S.bt.g[i]; return { x: `${catN(e)} ${tl(e.a)} silindi` }; }
-    if (!(d.a > 0) || !/^\d{4}-\d\d-\d\d$/.test(d.d)) return null; const e = {}, old = S.bt.g[i], F = ['t', 'a', 'c', 'd', 'p', 'ts', 'n', 's', 'tk', 'o']; F.forEach(k => { if (d[k] !== undefined) e[k] = d[k]; }); const t = JSON.stringify(e);
+    if (!(d.a > 0) || !/^\d{4}-\d\d-\d\d$/.test(d.d)) return null; const e = {}, old = S.bt.g[i], F = ['t', 'a', 'c', 'd', 'p', 'ts', 'n', 's', 'tk', 'o', 'kr']; F.forEach(k => { if (d[k] !== undefined) e[k] = d[k]; }); const t = JSON.stringify(e);
     bb.set(i, t); if (old && F.every(k => old[k] === e[k])) { S.bt.g[i] = e; return null; } S.bt.g[i] = e; return { x: `${catN(e)} ${tl(e.a)} ${old ? 'güncellendi' : 'ekledi'}` };
   }
   const undone = new Set();

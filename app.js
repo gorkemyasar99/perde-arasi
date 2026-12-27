@@ -27,6 +27,7 @@ const P = {
   dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" stroke-width="2.800"/>', next: '<path d="M9 5l7 7-7 7"/>', warn: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500v5.500M12 16.500h.01"/>',
   apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.600"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.600"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.600"/>', cuzdan: '<path d="M4 8V6.500A1.500 1.500 0 0 1 5.500 5H17v3M4 8h14.500A1.500 1.500 0 0 1 20 9.500v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500z"/><path d="M16 13.500h.01" stroke-width="2.800"/>',
   fis: '<path d="M6 3.500h12V20l-2-1.400-2 1.400-2-1.400L10 20l-2-1.400L6 20z"/><path d="M9.500 8.500h5M9.500 12.500h5"/>', tekrar: '<path d="M5 11a7 7 0 0 1 12-4l2 2M19 13a7 7 0 0 1-12 4l-2-2"/><path d="M19 5v4h-4M5 19v-4h4"/>', dilim: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.700 5.600M12 12H4"/>', terazi: '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.500 6h5zM19 7l-2.500 6h5z"/>',
+  kart: '<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M3.500 10h17M7 14.500h3"/>',
   save: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M4 20h16"/>', up: '<path d="M12 16V5M7.500 9.500L12 5l4.500 4.500M4 20h16"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', trash: '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>'
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -38,7 +39,7 @@ const ST = {
   book: { plan: 'Okuyacağım', doing: 'Okuyorum', done: 'Okudum', drop: 'Bıraktım' }, game: { plan: 'Oynayacağım', doing: 'Oynuyorum', done: 'Bitirdim', drop: 'Bıraktım' }
 };
 const SI = { plan: 'plan', doing: 'play', done: 'tick', drop: 'drop' };
-const blank = () => ({ v: 2, sp: { b: {} }, oid: {}, bt: { g: {}, lim: {}, s: {}, va: {}, nk: null }, me: '', n: {}, code: '', last: 0 });
+const blank = () => ({ v: 2, sp: { b: {} }, oid: {}, bt: { g: {}, lim: {}, s: {}, va: {}, kr: {}, nk: null }, me: '', n: {}, code: '', last: 0 });
 let SP = 'b';
 const wrap = o => Object.defineProperty(o, 'items', { get() { return this.sp[SP] || (this.sp[SP] = {}); }, enumerable: false });
 let S = wrap(blank());
@@ -244,14 +245,16 @@ function rStat() {
 }
 
 /* ---------- Sekmeler ve sayfalar ---------- */
-const TABS = [['home', 'Bugün', rHome], ['find', 'Keşfet', rFind], ['lib', 'Kitaplığım', rLib], ['apps', 'Uygulamalar', () => rApps()]]; let tab = 'home';
+const TABS = [['home', 'Bugün', rHome], ['find', 'Keşfet', rFind], ['lib', 'Kitaplığım', rLib], ['apps', 'Uygulamalar', () => rApps()], ['butce', 'Bütçe', () => rButce()]]; let tab = 'home', uyg = 'film'; try { uyg = localStorage.getItem('uyg') || uyg; } catch (e) { }
 $('#tabs').innerHTML = TABS.map(t => `<main class="tab" id="t-${t[0]}"></main>`).join('');
-$('#nav').innerHTML = TABS.map(t => `<button data-a="tab" data-x="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
+// alt çubuk açık uygulamaya göre değişir, en sağdaki Uygulamalar hep durur
+function navR() { const b = uyg === 'butce'; $('#nav').innerHTML = (b ? NAVB : TABS.slice(0, 3).map(t => [t[0], t[1], t[0]])).map(t => `<button data-a="${b ? 'bSek' : 'tab'}" data-x="${t[0]}" class="${(b ? tab === 'butce' && navB() === t[0] : tab === t[0]) ? 'on' : ''}">${ic(t[2])}${t[1]}</button>`).join('') + `<button data-a="tab" data-x="apps" class="${tab === 'apps' ? 'on' : ''}">${ic('apps')}Uygulamalar</button>`; }
+const kok = () => uyg === 'butce' ? 'butce' : 'home', kokte = () => tab === kok() && (tab !== 'butce' || B.sek === 'ay'); // uygulamanın ilk ekranı
 function draw() { const e = $('#t-' + tab), y = e.scrollTop; keepX(e, () => e.innerHTML = TABS.find(t => t[0] === tab)[2]()); e.scrollTop = y; }
-function go(t) { if (t !== 'home') guard(); const same = tab === t; tab = t; $$('.tab').forEach(e => e.classList.toggle('on', e.id === 't-' + t)); $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.x === t)); draw(); if (same) $('#t-' + t).scrollTo({ top: 0, behavior: 'smooth' }); if (t === 'find' && !F.list.length && !F.busy) fLoad(true); }
+function go(t) { const same = tab === t; tab = t; if (t !== 'apps') { uyg = t === 'butce' ? t : 'film'; try { localStorage.setItem('uyg', uyg); } catch (e) { } } if (!kokte()) guard(); $$('.tab').forEach(e => e.classList.toggle('on', e.id === 't-' + t)); navR(); draw(); if (same) $('#t-' + t).scrollTo({ top: 0, behavior: 'smooth' }); if (t === 'find' && !F.list.length && !F.busy) fLoad(true); }
 $('#t-find').addEventListener('scroll', e => { const t = e.target; if (t.scrollTop + t.clientHeight > t.scrollHeight - 700) fLoad(); }, { passive: true });
 let guarded = false; const guard = () => { if (!guarded) { guarded = true; history.pushState({ g: 1 }, '', location.href); } };
-window.addEventListener('popstate', () => { guarded = false; if (window.onBack() && (pages.length || tab !== 'home')) guard(); });
+window.addEventListener('popstate', () => { guarded = false; if (window.onBack() && (pages.length || !kokte())) guard(); });
 const pages = [], cur = () => pages[pages.length - 1];
 function push(render, o = {}) { const el = document.createElement('div'); el.className = 'page'; $('#stack').append(el); const p = { el, ...o, redraw() { const y = el.scrollTop; keepX(el, () => el.innerHTML = render(p)); el.scrollTop = y; } }; pages.push(p); p.redraw(); guard(); return p; }
 const blur = () => document.activeElement && document.activeElement.blur();
@@ -265,7 +268,7 @@ function sheet(h, re) { $('#toast').classList.remove('on'); $('#sheet').innerHTM
 function unsheet() { if (!shOn()) return false; $('#sheet').classList.remove('on'); $('#shade').classList.remove('on'); blur(); shTag = null; refresh(); return true; }
 $('#shade').onclick = unsheet;
 let tt = 0, undo = null; function toast(m, u) { undo = u || null; $('#toast').innerHTML = `<span class="sp">${esc(m)}</span>${u ? '<button data-a="undo">Geri al</button>' : ''}`; $('#toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('#toast').classList.remove('on'), u ? 5000 : 2600); }
-window.onBack = () => { if (unsheet() || pop()) return true; if (tab !== 'home') { go('home'); return true; } flush(); return false; };
+window.onBack = () => { if (unsheet() || pop()) return true; if (!kokte()) { if (uyg === 'butce') B.sek = 'ay'; go(kok()); return true; } flush(); return false; };
 
 /* ---------- Ayrıntı ---------- */
 function openItem(it) {
@@ -407,7 +410,7 @@ window.onImport = t => {
   if (!src) return toast('Bu dosya bir Perde Arası yedeği değil');
   const n = Object.values(src).reduce((a, x) => a + Object.keys(x || {}).length, 0);
   sheet(`<h2>${n} kayıt bulundu</h2><p class="mu" style="margin-top:6px">${d.sp ? 'Kendi listelerine' : esc(spName(SP)) + ' listesine'} eklenecek. Zaten olanlara dokunulmaz.</p><button class="btn p w1" style="margin-top:18px" id="imp">Ekle</button><button class="btn w1" style="margin-top:10px" data-a="close">Vazgeç</button>`);
-  $('#imp').onclick = () => { let c = 0; for (const k in src) { const to = S.sp[k] || (S.sp[k] = {}); for (const id in src[k]) { const it = src[k][id]; if (to[id] || !it || !it.title || !TYPES.includes(it.type)) continue; if (it.my) it.r = { [S.me]: it.my }; delete it.my; to[id] = it; c++; } } if (d.bt && d.bt.g) for (const i in d.bt.g) if (!S.bt.g[i]) { S.bt.g[i] = d.bt.g[i]; c++; } if (d.bt) { ['s', 'va', 'lim'].forEach(k => { for (const i in d.bt[k] || {}) if (!S.bt[k][i]) { S.bt[k][i] = d.bt[k][i]; c++; } }); if (d.bt.nk && !S.bt.nk) S.bt.nk = d.bt.nk; } save(); unsheet(); toast(c + ' kayıt eklendi'); warm(); };
+  $('#imp').onclick = () => { let c = 0; for (const k in src) { const to = S.sp[k] || (S.sp[k] = {}); for (const id in src[k]) { const it = src[k][id]; if (to[id] || !it || !it.title || !TYPES.includes(it.type)) continue; if (it.my) it.r = { [S.me]: it.my }; delete it.my; to[id] = it; c++; } } if (d.bt && d.bt.g) for (const i in d.bt.g) if (!S.bt.g[i]) { S.bt.g[i] = d.bt.g[i]; c++; } if (d.bt) { ['s', 'va', 'kr', 'lim'].forEach(k => { for (const i in d.bt[k] || {}) if (!S.bt[k][i]) { S.bt[k][i] = d.bt[k][i]; c++; } }); if (d.bt.nk && !S.bt.nk) S.bt.nk = d.bt.nk; } save(); unsheet(); toast(c + ' kayıt eklendi'); warm(); };
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b, b.dataset.x, b.dataset.v); });
 let qt = 0; document.addEventListener('input', e => { if (e.target.id !== 'q') return; F.q = e.target.value.trim(); $('[data-a=qx]').style.visibility = F.q ? '' : 'hidden'; clearTimeout(qt); qt = setTimeout(() => fLoad(true), F.q ? 450 : 0); });
@@ -426,4 +429,4 @@ async function warm() { // yeni bölümler + bitenlerin devamı
 }
 window.onResume = () => { quiet(); warm(); };
 document.addEventListener('touchstart', () => { }, { passive: true });
-const boot = () => { go('home'); loadRecs(); setTimeout(warm, 1200); };
+const boot = () => { go(kok()); loadRecs(); setTimeout(warm, 1200); };
