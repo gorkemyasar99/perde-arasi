@@ -1,1 +1,8 @@
-# perde-arasi
+# Perde Arası
+
+İki kişinin birlikte film, dizi, kitap ve oyun takip ettiği web uygulaması.
+
+- `app.js` arayüz ve bölüm/seri mantığı, `api.js` film ve dizi kaynakları, `sync.js` ortak liste (Firestore), `lists.js` hazır izleme sıraları
+- Değişiklikten sonra `python3 build.py .` çalıştırılır: `index.html`, `surum.json`, `manifest.json` ve `sw.js` yeniden üretilir. Açık sayfalar yeni sürümü kendiliğinden alır.
+
+Kişisel liste bu depoda durmaz.

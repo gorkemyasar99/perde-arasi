@@ -1,0 +1,103 @@
+'use strict';
+/* Ortak liste: her kayıt lists/{gizli kod}/items/{liste_id} belgesinde. Sadece değişen alanlar yazılır, sadece yeni değişiklikler okunur. */
+const Sync = (() => {
+  const CFG = { apiKey: 'AIzaSyByReyjoJw7N8tGaOvFYZTwj3BhZxbz7O4', authDomain: 'perde-arasi-1b1de.firebaseapp.com', projectId: 'perde-arasi-1b1de', storageBucket: 'perde-arasi-1b1de.firebasestorage.app', messagingSenderId: '913821734055', appId: '1:913821734055:web:5b8bebc46aac9450a97782' };
+  const LIVE = ['st', 'dd', 'note', 'pg', 'hr', 'act', 'add', 'pages'], LOCAL = ['upd', 'xt', 'items', 'w', 'r', ...LIVE];
+  let db, col, off, base = new Map(), state = 'off', ready = false;
+  const FV = () => firebase.firestore.FieldValue;
+  // kayıt -> düz alanlar. m: tanıtım bilgisi (tek metin), w: izlenen bölümler, r: kişi puanları
+  const encd = it => { const m = {}; Object.keys(it).sort().forEach(k => { if (!LOCAL.includes(k) && it[k] !== undefined) m[k] = it[k]; }); const o = { m: JSON.stringify(m), w: { ...(it.w || {}) }, r: { ...(it.r || {}) } }; LIVE.forEach(k => { if (it[k] !== undefined && it[k] !== null && it[k] !== '') o[k] = it[k]; }); return o; };
+  const docs = () => { const o = new Map(); for (const sp in S.sp) for (const id in S.sp[sp]) o.set(sp + '_' + id, S.sp[sp][id]); return o; };
+  const key = id => id.replace(/\//g, '-');
+  function diff(a, b) { // a: son bilinen, b: şimdiki
+    const p = {};
+    for (const k of ['w', 'r']) { const d = {}; for (const x in b[k]) if (a[k][x] !== b[k][x]) d[x] = b[k][x]; for (const x in a[k]) if (!(x in b[k])) d[x] = FV().delete(); if (Object.keys(d).length) p[k] = d; }
+    if (a.m !== b.m) p.m = b.m;
+    LIVE.forEach(k => { if (a[k] !== b[k]) p[k] = b[k] === undefined ? FV().delete() : b[k]; });
+    return Object.keys(p).length ? p : null;
+  }
+  const fail = e => { console.warn('sync', e && e.code); if (e && e.code === 'permission-denied') state = 'deny'; };
+  function push() {
+    if (!ready) return; const now = docs();
+    const send = (id, data, merge) => col.doc(key(id)).set({ ...data, by: S.me, _t: FV().serverTimestamp() }, merge ? { merge: true } : {}).catch(fail);
+    for (const [id, it] of now) { const n = encd(it), o = base.get(id); if (!o) send(id, n, false); else { const d = diff(o, n); if (!d) continue; send(id, d, true); } base.set(id, n); }
+    for (const id of [...base.keys()]) if (!now.has(id)) { base.delete(id); send(id, { del: true }, false); }
+  }
+  function apply(id, d) { // sunucudan gelen belge -> yerel kayıt (aynı nesne korunur)
+    const i = id.indexOf('_'), sp = id.slice(0, i), iid = id.slice(i + 1), L = S.sp[sp] || (S.sp[sp] = {});
+    if (d.del) { if (!L[iid]) return null; const t = L[iid].title; delete L[iid]; base.delete(id); return { t, del: 1 }; }
+    let m; try { m = JSON.parse(d.m); } catch (e) { return null; } if (!m || !m.id) return null;
+    const it = L[iid], n = { ...m, w: d.w || {}, r: d.r || {} }; LIVE.forEach(k => { if (d[k] !== undefined) n[k] = d[k]; });
+    const same = it && !diff(encd(it), encd(n)); base.set(id, encd(n)); if (same) return null;
+    const k = it || {}, upd = k.upd || (m.desc || m.eps ? Date.now() : 0), xt = k.xt || (m.qid ? Date.now() : 0);
+    Object.keys(k).forEach(x => delete k[x]); Object.assign(k, n); if (upd) k.upd = upd; if (xt) k.xt = xt; L[iid] = k; R.delete(iid);
+    return { t: T(k), sp };
+  }
+  let shown = false;
+  function redraw() { const f = document.activeElement; if (shOn() || f && /INPUT|TEXTAREA/.test(f.tagName) || $('.tear')) { if (!shown) { shown = true; setTimeout(() => { shown = false; redraw(); }, 1500); } return; } if (pages.length) cur().redraw(); else if (tab === 'find') drawF(); else draw(); }
+  function listen() {
+    off && off(); let first = true; const from = Math.max(0, (S.last || 0) - 120000);
+    off = col.where('_t', '>', new Date(from)).onSnapshot({ includeMetadataChanges: false }, s => {
+      if (saveT) flush(); state = 'on'; let ch = 0, note = null;
+      s.docChanges().forEach(c => {
+        if (c.type === 'removed') return; const d = c.doc.data({ serverTimestamps: 'estimate' }), id = c.doc.id;
+        if (!c.doc.metadata.hasPendingWrites && d._t) S.last = Math.max(S.last || 0, d._t.toMillis());
+        if (id === '_cfg') { if (JSON.stringify(S.n) !== JSON.stringify(d.n || {})) { S.n = d.n || {}; ch++; } return; }
+        if (c.doc.metadata.hasPendingWrites) return;
+        const r = apply(id, d); if (r) { ch++; if (d.by && d.by !== S.me && S.n[d.by]) note = [S.n[d.by], r]; }
+      });
+      N.save(JSON.stringify(S)); if (ch) redraw(); if (note && !first && !shOn()) toast(`${note[0]}: ${note[1].t}${note[1].del ? ' çıkarıldı' : ' güncellendi'}`); if (first && ch) warm(); first = false;
+    }, e => { fail(e); setTimeout(() => state !== 'deny' && listen(), 15000); });
+  }
+  const code = () => { const a = new Uint8Array(26); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
+  const link = () => location.origin + location.pathname + '#liste=' + S.code;
+  const codeIn = t => { const m = String(t || '').match(/liste=([a-z0-9]{20,40})/) || String(t || '').trim().match(/^([a-z0-9]{20,40})$/); return m ? m[1] : ''; };
+  async function connect(c) {
+    if (!db) {
+      firebase.initializeApp(CFG); db = firebase.firestore();
+      if (window.EMU) { firebase.auth().useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); db.useEmulator('127.0.0.1', 8088); }
+      await db.enablePersistence({ synchronizeTabs: true }).catch(() => { });
+    }
+    if (!firebase.auth().currentUser) { await new Promise(r => { const u = firebase.auth().onAuthStateChanged(() => { u(); r(); }); }); if (!firebase.auth().currentUser) await firebase.auth().signInAnonymously(); }
+    col = db.collection('lists').doc(c).collection('items');
+  }
+  function start() { base = new Map(); ready = true; for (const [id, it] of docs()) base.set(id, encd(it)); listen(); }
+  /* ilk açılış */
+  let mode = null;
+  const page = h => { $('#gate').innerHTML = `<div class="tk"><div class="main" style="display:block;padding:24px 20px 26px">${h[0]}</div>${h[1]}</div>${h[2] || ''}`; $('#gate').classList.add('on'); };
+  const inp = (id, ph) => `<input class="fld gf" id="${id}" autocomplete="off" maxlength="${id === 'gn' ? 24 : 300}" placeholder="${ph}">`;
+  function welcome() { mode = 'new'; page([`<h1>Perde Arası</h1><p style="margin:10px 0 18px">İzlediğiniz dizi ve filmleri birlikte takip edin. Sıradaki bölüm ikinizin telefonunda da hazır olsun.</p>${inp('gn', 'Adın')}`, `<button class="stub" id="gb">Ortak liste kur</button>`, `<button class="btn w1" id="gj" style="margin-top:14px">Davet linkim var</button>`]); $('#gb').onclick = create; $('#gj').onclick = askLink; }
+  function askLink() { page([`<h1>Davet linki</h1><p style="margin:10px 0 18px">Eşinden gelen linki buraya yapıştır.</p>${inp('gl', 'https://…')}`, `<button class="stub" id="gb">Listeyi aç</button>`, `<button class="btn w1" id="gx" style="margin-top:14px">Geri</button>`]); $('#gb').onclick = () => { const c = codeIn($('#gl').value); c ? join(c) : toast('Bu link bir davet linkine benzemiyor'); }; $('#gx').onclick = welcome; }
+  const busy = on => { const b = $('#gb'); if (b) { b.disabled = on; b.style.opacity = on ? .5 : 1; } };
+  const netErr = e => { console.warn(e && e.code, e && e.message); busy(false); toast('Bağlanamadım. İnterneti kontrol edip tekrar dene.'); };
+  const enter = (c, me, n) => { S.code = c; S.me = me; S.n = n; S.last = 0; N.save(JSON.stringify(S)); history.replaceState(null, '', '#liste=' + c); $('#gate').classList.remove('on'); $('#gate').innerHTML = ''; start(); boot(); };
+  const lim = p => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('zaman')), 20000))]);
+  async function create() { const nm = $('#gn').value.trim(); if (!nm) return toast('Önce adını yaz'); busy(true); const c = code(); try { await lim(connect(c)); await lim(col.doc('_cfg').set({ n: { p1: nm }, _t: FV().serverTimestamp() })); enter(c, 'p1', { p1: nm }); setTimeout(() => sheet(`<h2>Listen hazır, ${esc(nm)}</h2><p class="mu" style="margin:8px 0 18px">Eşine davet linkini gönder. iPhone'da linki Safari'de açıp Paylaş menüsünden "Ana Ekrana Ekle" desin.</p><button class="btn p w1" data-a="invite">Davet linkini gönder</button><button class="btn w1" style="margin-top:10px" data-a="close">Sonra</button>`), 500); } catch (e) { netErr(e); } }
+  async function join(c) {
+    page([`<h1>Perde Arası</h1><p style="margin:10px 0 4px">Liste açılıyor…</p>`, `<div class="stub">&nbsp;</div>`]); let n;
+    try { await lim(connect(c)); const d = await lim(col.doc('_cfg').get({ source: 'server' })); if (!d.exists) { toast('Bu davet linki geçerli değil'); return welcome(); } n = d.data().n || {}; }
+    catch (e) { page([`<h1>Bağlanamadım</h1><p style="margin:10px 0 4px">İnterneti kontrol edip tekrar dene.</p>`, `<button class="stub" id="gb">Tekrar dene</button>`]); $('#gb').onclick = () => join(c); return; }
+    const K = Object.keys(n);
+    page([`<h1>Sen kimsin?</h1><p style="margin:10px 0 16px">Puanların ve kendi listen adına göre ayrılır.</p>${K.map(k => `<button class="btn w1 gp" data-k="${k}">${esc(n[k])}</button>`).join('')}${K.length < 4 ? `<div style="margin-top:${K.length ? 14 : 0}px">${inp('gn', 'Listede yoksan adını yaz')}</div>` : ''}`, `<button class="stub" id="gb">Yeni kişi olarak katıl</button>`]);
+    $$('.gp').forEach(b => b.onclick = () => enter(c, b.dataset.k, n));
+    $('#gb').onclick = async () => { const nm = ($('#gn') || {}).value; if (!nm || !nm.trim()) return toast('Adını yaz ya da yukarıdan seç'); busy(true); let k = 1; while (n['p' + k]) k++; try { await lim(col.doc('_cfg').set({ n: { ['p' + k]: nm.trim() }, _t: FV().serverTimestamp() }, { merge: true })); enter(c, 'p' + k, { ...n, ['p' + k]: nm.trim() }); } catch (e) { netErr(e); } };
+  }
+  async function init() {
+    const h = codeIn(location.hash);
+    if (S.code && S.me && (!h || h === S.code)) { history.replaceState(null, '', '#liste=' + S.code); boot(); try { await connect(S.code); start(); } catch (e) { state = 'off'; setTimeout(init2, 8000); } return; }
+    if (h) { if (S.code && S.code !== h) S = wrap(blank()); return join(h); }
+    welcome();
+  }
+  async function init2() { try { await connect(S.code); start(); } catch (e) { setTimeout(init2, 20000); } }
+  const text = () => state === 'on' ? (navigator.onLine ? 'Eşitleme açık, değişiklikler iki telefona da gider.' : 'İnternet yok, bağlanınca eşitlenecek.') : state === 'deny' ? 'Listeye erişim reddedildi.' : 'Bağlanıyor…';
+  return { init, push, link, text, codeIn };
+})();
+window.Sync = Sync;
+/* yeni sürüm: sayfa boştayken kendini yeniler */
+let verT = 0;
+async function checkVer() { if (Date.now() - verT < 60000) return; verT = Date.now(); try { const v = (await (await fetch('surum.json?' + Date.now(), { cache: 'no-store' })).json()).v; if (v !== window.V && !pages.length && !shOn() && !$('#gate').classList.contains('on')) { flush(); setTimeout(() => location.reload(), 400); } } catch (e) { } }
+const _res = window.onResume; window.onResume = () => { _res(); checkVer(); };
+setInterval(() => document.hidden || checkVer(), 600000);
+window.addEventListener('hashchange', () => { const c = Sync.codeIn(location.hash); if (c && c !== S.code) location.reload(); });
+Sync.init();
+if ('serviceWorker' in navigator && !window.EMU) navigator.serviceWorker.register('sw.js').catch(() => { });
