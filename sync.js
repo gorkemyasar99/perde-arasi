@@ -2,7 +2,7 @@
 /* Ortak liste: her kayıt lists/{gizli kod}/items/{liste_id} belgesinde. Sadece değişen alanlar yazılır, sadece yeni değişiklikler okunur. */
 const Sync = (() => {
   const CFG = { apiKey: 'AIzaSyByReyjoJw7N8tGaOvFYZTwj3BhZxbz7O4', authDomain: 'perde-arasi-1b1de.firebaseapp.com', projectId: 'perde-arasi-1b1de', storageBucket: 'perde-arasi-1b1de.firebasestorage.app', messagingSenderId: '913821734055', appId: '1:913821734055:web:5b8bebc46aac9450a97782' };
-  const LIVE = ['st', 'dd', 'note', 'pg', 'hr', 'act', 'add', 'pages'], LOCAL = ['upd', 'xt', 'items', 'w', 'r', ...LIVE];
+  const LIVE = ['st', 'dd', 'note', 'pg', 'hr', 'act', 'add', 'pages', 'tg'], LOCAL = ['upd', 'xt', 'items', 'w', 'r', ...LIVE];
   let db, col, off, base = new Map(), state = 'off', ready = false;
   const FV = () => firebase.firestore.FieldValue;
   // kayıt -> düz alanlar. m: tanıtım bilgisi (tek metin), w: izlenen bölümler, r: kişi puanları
@@ -17,8 +17,45 @@ const Sync = (() => {
     return Object.keys(p).length ? p : null;
   }
   const fail = e => { console.warn('sync', e && e.code); if (e && e.code === 'permission-denied') state = 'deny'; };
+  /* Birlikte'deki ilerleme herkesin kendi listesine de işlenir. Tek yönlüdür: kendi listen Birlikte'yi değiştirmez.
+     o: Birlikte kaydının önceki hali (yoksa null). tg: bu kişisel kayıt Birlikte'den doğdu. */
+  const undone = new Set();
+  function mir(k, it, o) {
+    const L = S.sp[k] || (S.sp[k] = {}), W = it.w || {}, ow = o ? o.w : {}, ser = it.type === 'series', prog = it.st === 'done' || it.st === 'doing' && (!ser || Object.keys(W).length > 0);
+    let p = L[it.id]; const mark = (it.r || {})[k], was = o ? o.r[k] : undefined;
+    if (!p) { if (!prog) return; p = L[it.id] = JSON.parse(JSON.stringify(it)); delete p.note; p.r = mark ? { [k]: mark } : {}; p.tg = 1; return; }
+    if (mark !== was) { p.r = p.r || {}; if (mark) p.r[k] = mark; else delete p.r[k]; }
+    if (o && o.dd && it.dd && o.dd !== it.dd && p.dd === o.dd) p.dd = it.dd;
+    if (it.pg > (p.pg || 0)) { p.pg = it.pg; if (it.pages) p.pages = it.pages; } if (it.hr > (p.hr || 0)) p.hr = it.hr;
+    if (it.st === 'drop') { if (p.tg && (!o || o.st !== 'drop')) p.st = 'drop'; return; }
+    if (ser) {
+      p.w = p.w || {}; if ((it.eps || []).length > (p.eps || []).length) { p.eps = JSON.parse(JSON.stringify(it.eps)); p.ended = it.ended; }
+      let up = 0, down = 0; for (const e in W) if (ow[e] !== W[e] && !p.w[e]) { p.w[e] = W[e]; up++; } for (const e in ow) if (!(e in W) && p.w[e] === ow[e]) { delete p.w[e]; down++; }
+      const any = Object.keys(p.w).length;
+      if (down && !any) { if (p.tg) delete L[it.id]; else { p.st = 'plan'; delete p.dd; } return; }
+      if (up && p.st !== 'done' || down) { p.st = 'doing'; delete p.dd; }
+      if (it.st === 'done' && !any && (!o || o.st !== 'done')) { p.st = 'done'; p.dd = it.dd; }
+      if (up || down) { p.act = it.act; syncSeries(p); }
+      return;
+    }
+    if (o && o.st === it.st) return;
+    if (it.st === 'done') { if (p.st !== 'done') { p.st = 'done'; if (it.dd) p.dd = it.dd; p.act = it.act; } }
+    else if (it.st === 'doing' && p.st !== 'done') { p.st = 'doing'; p.act = it.act; }
+    else if (o && o.st === 'done' && p.dd === o.dd) { if (p.tg && !prog) delete L[it.id]; else { p.st = it.st; delete p.dd; } }
+  }
+  const people = () => Object.keys(S.n);
+  function mirror() {
+    const B = S.sp.b || {};
+    for (const x in B) { const o = base.get('b_' + x), n = encd(B[x]); if (o && !diff(o, n)) continue; people().forEach(k => mir(k, B[x], o || null)); }
+    undone.forEach(x => { if (!B[x]) people().forEach(k => { const p = (S.sp[k] || {})[x]; if (p && p.tg) delete S.sp[k][x]; }); }); undone.clear();
+  }
+  function backfill() { // kişi katıldığında (ya da bu özellik geldiğinde) önceki ortak ilerleme bir kez işlenir
+    const k = people().filter(x => !(S.bf || {})[x]); if (!k.length) return; const B = S.sp.b || {};
+    k.forEach(x => { for (const i in B) mir(x, B[i], null); }); S.bf = { ...(S.bf || {}) }; k.forEach(x => S.bf[x] = 1);
+    col.doc('_cfg').set({ bf: S.bf, _t: FV().serverTimestamp() }, { merge: true }).catch(fail); save(); redraw();
+  }
   function push() {
-    if (!ready) return; const now = docs();
+    if (!ready) return; mirror(); const now = docs(); N.save(JSON.stringify(S));
     const send = (id, data, merge) => col.doc(key(id)).set({ ...data, by: S.me, _t: FV().serverTimestamp() }, merge ? { merge: true } : {}).catch(fail);
     for (const [id, it] of now) { const n = encd(it), o = base.get(id); if (!o) send(id, n, false); else { const d = diff(o, n); if (!d) continue; send(id, d, true); } base.set(id, n); }
     for (const id of [...base.keys()]) if (!now.has(id)) { base.delete(id); send(id, { del: true }, false); }
@@ -36,17 +73,17 @@ const Sync = (() => {
   let shown = false;
   function redraw() { const f = document.activeElement; if (shOn() || f && /INPUT|TEXTAREA/.test(f.tagName) || $('.tear')) { if (!shown) { shown = true; setTimeout(() => { shown = false; redraw(); }, 1500); } return; } if (pages.length) cur().redraw(); else if (tab === 'find') drawF(); else draw(); }
   function listen() {
-    off && off(); let first = true; const from = Math.max(0, (S.last || 0) - 120000);
-    off = col.where('_t', '>', new Date(from)).onSnapshot({ includeMetadataChanges: false }, s => {
+    off && off(); let first = true, filled = false; const from = Math.max(0, (S.last || 0) - 120000);
+    off = col.where('_t', '>', new Date(from)).onSnapshot({ includeMetadataChanges: true }, s => {
       if (saveT) flush(); state = 'on'; let ch = 0, note = null;
       s.docChanges().forEach(c => {
         if (c.type === 'removed') return; const d = c.doc.data({ serverTimestamps: 'estimate' }), id = c.doc.id;
         if (!c.doc.metadata.hasPendingWrites && d._t) S.last = Math.max(S.last || 0, d._t.toMillis());
-        if (id === '_cfg') { if (JSON.stringify(S.n) !== JSON.stringify(d.n || {})) { S.n = d.n || {}; ch++; } return; }
+        if (id === '_cfg') { if (d.bf) S.bf = { ...(S.bf || {}), ...d.bf }; if (JSON.stringify(S.n) !== JSON.stringify(d.n || {})) { S.n = d.n || {}; ch++; } return; }
         if (c.doc.metadata.hasPendingWrites) return;
         const r = apply(id, d); if (r) { ch++; if (d.by && d.by !== S.me && S.n[d.by]) note = [S.n[d.by], r]; }
       });
-      N.save(JSON.stringify(S)); if (ch) redraw(); if (note && !first && !shOn()) toast(`${note[0]}: ${note[1].t}${note[1].del ? ' çıkarıldı' : ' güncellendi'}`); if (first && ch) warm(); first = false;
+      if (ch || s.docChanges().length) N.save(JSON.stringify(S)); if (ch) redraw(); if (note && !first && !shOn()) toast(`${note[0]}: ${note[1].t}${note[1].del ? ' çıkarıldı' : ' güncellendi'}`); if (first && ch) warm(); if (!filled && !(s.metadata && s.metadata.fromCache)) { filled = true; backfill(); } first = false;
     }, e => { fail(e); setTimeout(() => state !== 'deny' && listen(), 15000); });
   }
   const code = () => { const a = new Uint8Array(26); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
@@ -90,7 +127,7 @@ const Sync = (() => {
   }
   async function init2() { try { await connect(S.code); start(); } catch (e) { setTimeout(init2, 20000); } }
   const text = () => state === 'on' ? (navigator.onLine ? 'Eşitleme açık, değişiklikler iki telefona da gider.' : 'İnternet yok, bağlanınca eşitlenecek.') : state === 'deny' ? 'Listeye erişim reddedildi.' : 'Bağlanıyor…';
-  return { init, push, link, text, codeIn };
+  return { init, push, link, text, codeIn, undone };
 })();
 window.Sync = Sync;
 /* yeni sürüm: sayfa boştayken kendini yeniler */
