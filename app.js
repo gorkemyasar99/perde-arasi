@@ -25,6 +25,7 @@ const P = {
   find: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>', lib: '<path d="M5 4v16M10 4v16M14.500 4.500l4.800 15.200"/>', stat: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', plan: '<path d="M7 4h10v16l-5-4-5 4z"/>', play: '<path d="M8 5l11 7-11 7z"/>', drop: '<circle cx="12" cy="12" r="8"/><path d="M6.500 6.500l11 11"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" stroke-width="2.800"/>', next: '<path d="M9 5l7 7-7 7"/>', warn: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500v5.500M12 16.500h.01"/>',
+  apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.600"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.600"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.600"/>', cuzdan: '<path d="M4 8V6.500A1.500 1.500 0 0 1 5.500 5H17v3M4 8h14.500A1.500 1.500 0 0 1 20 9.500v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 17.500z"/><path d="M16 13.500h.01" stroke-width="2.800"/>',
   save: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M4 20h16"/>', up: '<path d="M12 16V5M7.500 9.500L12 5l4.500 4.500M4 20h16"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', trash: '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>'
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -36,7 +37,7 @@ const ST = {
   book: { plan: 'Okuyacağım', doing: 'Okuyorum', done: 'Okudum', drop: 'Bıraktım' }, game: { plan: 'Oynayacağım', doing: 'Oynuyorum', done: 'Bitirdim', drop: 'Bıraktım' }
 };
 const SI = { plan: 'plan', doing: 'play', done: 'tick', drop: 'drop' };
-const blank = () => ({ v: 2, sp: { b: {} }, oid: {}, me: '', n: {}, code: '', last: 0 });
+const blank = () => ({ v: 2, sp: { b: {} }, oid: {}, bt: { g: {}, lim: {} }, me: '', n: {}, code: '', last: 0 });
 let SP = 'b';
 const wrap = o => Object.defineProperty(o, 'items', { get() { return this.sp[SP] || (this.sp[SP] = {}); }, enumerable: false });
 let S = wrap(blank());
@@ -154,7 +155,7 @@ const upcoming = () => all().filter(i => i.type === 'series' && (i.st === 'doing
   .concat(by('movie', 'plan').filter(i => i.date > today()).map(i => [[0, 0, '', i.date], i])).sort((a, b) => a[0][3].localeCompare(b[0][3]));
 function rHome() {
   const ready = by('series', 'doing').filter(i => { const e = nextEp(i); return e && aired(e, i); }), other = by(0, 'doing').filter(i => i.type === 'book' || i.type === 'game');
-  let h = `<div class="pad row"><div class="sp"><div class="mu">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Sırada ne var?</h1></div><button class="ib" data-a="dice" aria-label="Benim yerime seç">${ic('dice')}</button><button class="ib" data-a="settings" aria-label="Ayarlar">${ic('gear')}</button></div>${spBar()}`;
+  let h = `<div class="pad row"><div class="sp"><div class="mu">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Sırada ne var?</h1></div><div class="hik"><button class="ib" data-a="stat" aria-label="İstatistik">${ic('stat')}</button><button class="ib" data-a="dice" aria-label="Benim yerime seç">${ic('dice')}</button><button class="ib" data-a="settings" aria-label="Ayarlar">${ic('gear')}</button></div></div>${spBar()}`;
   if (!all().length) h += `<div class="pad" style="margin-top:22px"><div class="tk" style="width:100%;max-width:none"><div class="main" style="display:block;padding:20px"><h2 style="font-size:30px">İlk biletin hazır</h2><p style="margin-top:8px">İzlediğin bir diziyi ara, kaldığın bölümü işaretle. Bundan sonra sıradaki bölüm ve devam filmleri burada seni bekler.</p></div><button class="stub" data-a="goFind">${ic('find')}Dizi veya film ara</button></div><button class="btn w1" style="margin-top:14px" data-a="quick">İzlediğim filmleri hızlıca işaretle</button></div>`;
   if (ready.length) h += `<section style="margin-top:18px"><div class="tks">${ready.slice(0, 15).map(ticket).join('')}</div></section>`;
   const sq = sequels();
@@ -229,20 +230,20 @@ function rLib() {
 /* ---------- İstatistik ---------- */
 function rStat() {
   const Z = all(), mv = Z.filter(i => i.type === 'movie' && i.st === 'done'), se = Z.filter(i => i.type === 'series'), eps = se.reduce((s, i) => s + seenN(i), 0);
-  if (!eps && !Z.some(i => i.st === 'done')) return `<div class="pad"><h1>İstatistik</h1></div>${spBar()}` + empty('Henüz sayacak bir şey yok', 'İzlediklerini işaretledikçe saatlerin ve türlerin burada görünür.');
+  if (!eps && !Z.some(i => i.st === 'done')) return `${bar('İstatistik')}${spBar()}` + empty('Henüz sayacak bir şey yok', 'İzlediklerini işaretledikçe saatlerin ve türlerin burada görünür.');
   const m = mv.reduce((s, i) => s + (i.runtime || 110), 0) + se.reduce((s, i) => s + seenN(i) * (i.runtime || 45), 0), mon = {}, g = {};
   const put = t => { const d = new Date(t), k = d.getFullYear() * 12 + d.getMonth(); mon[k] = (mon[k] || 0) + 1; };
   mv.forEach(i => i.dd && put(i.dd + 'T12:00')); se.forEach(i => Object.values(i.w || {}).filter(t => t > 1).forEach(put));
   Z.filter(i => /movie|series/.test(i.type) && (i.st === 'done' || seenN(i))).forEach(i => (i.genres || []).forEach(x => g[genTr(x)] = (g[genTr(x)] || 0) + 1));
   const now = new Date().getFullYear() * 12 + new Date().getMonth(), M = Array.from({ length: 8 }, (_, i) => now - 7 + i), mx = Math.max(1, ...M.map(k => mon[k] || 0)), G = Object.entries(g).sort((a, b) => b[1] - a[1]).slice(0, 7), best = Z.filter(my).sort((a, b) => my(b) - my(a) || (b.act || 0) - (a.act || 0)).slice(0, 12), n = t => Z.filter(i => i.type === t && i.st === 'done').length;
-  return `<div class="pad"><h1>İstatistik</h1></div>${spBar()}<div class="pad"><div style="margin-top:22px"><div class="big">${Math.round(m / 60).toLocaleString('tr')}</div><div class="mu" style="margin-top:8px">saat ekran karşısında, ${(m / 1440).toLocaleString('tr', { maximumFractionDigits: 1 })} gün eder</div></div>
+  return `${bar('İstatistik')}${spBar()}<div class="pad"><div style="margin-top:22px"><div class="big">${Math.round(m / 60).toLocaleString('tr')}</div><div class="mu" style="margin-top:8px">saat ekran karşısında, ${(m / 1440).toLocaleString('tr', { maximumFractionDigits: 1 })} gün eder</div></div>
   <dl class="kv" style="grid-template-columns:1fr auto;text-align:start;font-size:15px;margin-top:20px"><dt>İzlenen film</dt><dd><b>${mv.length}</b></dd><dt>İzlenen bölüm</dt><dd><b>${eps}</b></dd><dt>Biten dizi</dt><dd><b>${n('series')}</b></dd><dt>Okunan kitap</dt><dd><b>${n('book')}</b></dd><dt>Biten oyun</dt><dd><b>${n('game')}</b></dd></dl></div>
   ${sec('Aylara göre film ve bölüm', `<div class="pad"><div class="bars">${M.map(k => `<div>${mon[k] || ''}<b style="height:${(mon[k] || 0) / mx * 70}%"></b>${new Date(Math.floor(k / 12), k % 12, 1).toLocaleDateString('tr-TR', { month: 'short' })}</div>`).join('')}</div></div>`)}
   ${G.length ? sec('En çok izlediğin türler', `<div class="pad">${G.map(x => `<div class="hb"><span class="el">${esc(x[0])}</span><div class="pr"><b style="width:${x[1] / G[0][1] * 100}%"></b></div><b>${x[1]}</b></div>`).join('')}</div>`) : ''}${best.length ? sec('En sevdiklerin', `<div class="scr">${best.map(i => card(i).replace(/<div class="s el">.*?<\/div>/, `<div class="s">Puanın ${my(i)}</div>`)).join('')}</div>`) : ''}`;
 }
 
 /* ---------- Sekmeler ve sayfalar ---------- */
-const TABS = [['home', 'Bugün', rHome], ['find', 'Keşfet', rFind], ['lib', 'Kitaplığım', rLib], ['stat', 'İstatistik', rStat]]; let tab = 'home';
+const TABS = [['home', 'Bugün', rHome], ['find', 'Keşfet', rFind], ['lib', 'Kitaplığım', rLib], ['apps', 'Uygulamalar', () => rApps()]]; let tab = 'home';
 $('#tabs').innerHTML = TABS.map(t => `<main class="tab" id="t-${t[0]}"></main>`).join('');
 $('#nav').innerHTML = TABS.map(t => `<button data-a="tab" data-x="${t[0]}">${ic(t[0])}${t[1]}</button>`).join('');
 function draw() { const e = $('#t-' + tab), y = e.scrollTop; keepX(e, () => e.innerHTML = TABS.find(t => t[0] === tab)[2]()); e.scrollTop = y; }
@@ -337,7 +338,7 @@ function openSettings() {
     const li = (a, c, t, s) => `<button class="li" data-a="${a}">${ic(c)}<span class="sp">${t}<br><span class="mu sm">${s}</span></span></button>`;
     return bar('Ayarlar') + `<div class="pad"><h2 style="margin-top:14px">Ortak liste</h2><p class="mu" style="margin-top:6px">${esc([S.me].concat(others()).map(k => S.n[k]).filter(Boolean).join(' ve '))}. ${window.Sync ? Sync.text() : ''}</p>
   ${li('invite', 'plus', 'Eşini davet et', 'Linki gönder, açınca aynı listeyi görür')}
-  <h2 style="margin-top:22px">Liste</h2>${li('bulk', 'list', 'Toplu ekle', 'Adları alt alta yapıştır, hepsi bulunup eklensin')}${li('bImp', 'up', 'Yedekten ekle', 'Eski uygulamanın yedek dosyasını seç')}${li('bExp', 'save', 'Yedek indir', 'Tüm listeler tek dosyada')}${li('csv', 'list', 'Excel için dışa aktar', esc(spName(SP)) + ' listesi, CSV olarak')}
+  <h2 style="margin-top:22px">Liste</h2>${li('bulk', 'list', 'Toplu ekle', 'Adları alt alta yapıştır, hepsi bulunup eklensin')}${li('bImp', 'up', 'Yedekten ekle', 'Eski uygulamanın yedek dosyasını seç')}${li('bExp', 'save', 'Yedek indir', 'Tüm listeler ve bütçe tek dosyada')}${li('csv', 'list', 'Excel için dışa aktar', esc(spName(SP)) + ' listesi, CSV olarak')}
   <h2 style="margin-top:22px">Kaynaklar</h2><p class="mu sm" style="margin-top:8px;line-height:1.6">Film ve dizi bilgisi Cinemeta, ek dizi ve bölüm bilgisi <a href="https://www.tvmaze.com" target="_blank" rel="noopener" style="color:inherit">TVmaze</a> (CC BY-SA), Türkçe adlar ve seri sıraları Wikidata ve Vikipedi (CC BY-SA), oyunlar Steam ve Wikidata, kitaplar Wikidata ve Open Library.</p></div>`;
   });
 }
@@ -392,7 +393,7 @@ const A = {
   bAdd() { const b = cur().b, l = b.res.filter(r => r.on && r.o).map(r => r.o); pop(); l.forEach(o => { const h = S.items[o.id]; if (!h) { add(o, b.st); delete o.dd; } else if (h.st === 'plan') add(h, b.st); }); refresh(); toast(l.length + ' tane eklendi'); warm(); },
   bExp() { flush(); N.exportFile('perde-arasi-yedek-' + today() + '.json', 'application/json', JSON.stringify(S)); }, bImp: () => N.importFile(),
   csv() { const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; N.exportFile('perde-arasi-liste-' + today() + '.csv', 'text/csv', '\ufeff' + [['Tür', 'Ad', 'Orijinal ad', 'Yazar', 'Yıl', 'Durum', 'Puanım', 'Kaldığım yer', 'Bitirme tarihi', 'Not'], ...all().map(i => { const n = i.type === 'series' && nextEp(i); return [TN[i.type], T(i), i.title, i.author, i.year || '', ST[i.type][i.st], my(i) || '', n ? `S${n[0]} B${n[1]}` : i.pg || i.hr || '', i.dd, i.note]; })].map(r => r.map(q).join(';')).join('\r\n')); },
-  space(e, x) { flush(); SP = x; R.clear(); recs = null; $$('.tab').forEach(t => t.scrollTop = 0); draw(); loadRecs(); warm(); },
+  space(e, x) { flush(); SP = x; R.clear(); recs = null; $$('.tab').forEach(t => t.scrollTop = 0); draw(); if (cur()) cur().redraw(); loadRecs(); warm(); },
   move(e, x, v) { if (v === SP) return; const it = S.items[x], from = SP; it.note = $('#nt') ? $('#nt').value.trim() : it.note; const t = S.sp[v] || (S.sp[v] = {}); flush();
     if (from === 'b') for (const k in S.sp) if (k !== 'b' && k !== v && S.sp[k][x] && S.sp[k][x].tg) delete S.sp[k][x];
     delete it.tg; if (t[x]) { const o = t[x]; o.w = { ...(it.w || {}), ...(o.w || {}) }; o.r = { ...(it.r || {}), ...(o.r || {}) }; delete o.tg; if (it.st === 'done' && o.type !== 'series') o.st = 'done'; if (o.type === 'series' && Object.keys(o.w).length && o.st === 'plan') o.st = 'doing'; syncSeries(o); } else t[x] = it;
@@ -405,7 +406,7 @@ window.onImport = t => {
   if (!src) return toast('Bu dosya bir Perde Arası yedeği değil');
   const n = Object.values(src).reduce((a, x) => a + Object.keys(x || {}).length, 0);
   sheet(`<h2>${n} kayıt bulundu</h2><p class="mu" style="margin-top:6px">${d.sp ? 'Kendi listelerine' : esc(spName(SP)) + ' listesine'} eklenecek. Zaten olanlara dokunulmaz.</p><button class="btn p w1" style="margin-top:18px" id="imp">Ekle</button><button class="btn w1" style="margin-top:10px" data-a="close">Vazgeç</button>`);
-  $('#imp').onclick = () => { let c = 0; for (const k in src) { const to = S.sp[k] || (S.sp[k] = {}); for (const id in src[k]) { const it = src[k][id]; if (to[id] || !it || !it.title || !TYPES.includes(it.type)) continue; if (it.my) it.r = { [S.me]: it.my }; delete it.my; to[id] = it; c++; } } save(); unsheet(); toast(c + ' kayıt eklendi'); warm(); };
+  $('#imp').onclick = () => { let c = 0; for (const k in src) { const to = S.sp[k] || (S.sp[k] = {}); for (const id in src[k]) { const it = src[k][id]; if (to[id] || !it || !it.title || !TYPES.includes(it.type)) continue; if (it.my) it.r = { [S.me]: it.my }; delete it.my; to[id] = it; c++; } } if (d.bt && d.bt.g) for (const i in d.bt.g) if (!S.bt.g[i]) { S.bt.g[i] = d.bt.g[i]; c++; } save(); unsheet(); toast(c + ' kayıt eklendi'); warm(); };
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b, b.dataset.x, b.dataset.v); });
 let qt = 0; document.addEventListener('input', e => { if (e.target.id !== 'q') return; F.q = e.target.value.trim(); $('[data-a=qx]').style.visibility = F.q ? '' : 'hidden'; clearTimeout(qt); qt = setTimeout(() => fLoad(true), F.q ? 450 : 0); });

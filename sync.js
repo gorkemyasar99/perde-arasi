@@ -3,7 +3,7 @@
 const Sync = (() => {
   const CFG = { apiKey: 'AIzaSyByReyjoJw7N8tGaOvFYZTwj3BhZxbz7O4', authDomain: 'perde-arasi-1b1de.firebaseapp.com', projectId: 'perde-arasi-1b1de', storageBucket: 'perde-arasi-1b1de.firebasestorage.app', messagingSenderId: '913821734055', appId: '1:913821734055:web:5b8bebc46aac9450a97782' };
   const LIVE = ['st', 'dd', 'note', 'pg', 'hr', 'act', 'add', 'pages', 'tg'], LOCAL = ['upd', 'xt', 'items', 'w', 'r', ...LIVE];
-  let db, col, off, base = new Map(), state = 'off', ready = false;
+  let db, col, off, base = new Map(), bb = new Map(), state = 'off', ready = false;
   const FV = () => firebase.firestore.FieldValue;
   // kayıt -> düz alanlar. m: tanıtım bilgisi (tek metin), w: izlenen bölümler, r: kişi puanları
   const encd = it => { const m = {}; Object.keys(it).sort().forEach(k => { if (!LOCAL.includes(k) && it[k] !== undefined) m[k] = it[k]; }); const o = { m: JSON.stringify(m), w: { ...(it.w || {}) }, r: { ...(it.r || {}) } }; LIVE.forEach(k => { if (it[k] !== undefined && it[k] !== null && it[k] !== '') o[k] = it[k]; }); return o; };
@@ -19,6 +19,16 @@ const Sync = (() => {
   const fail = e => { console.warn('sync', e && e.code); if (e && e.code === 'permission-denied') state = 'deny'; };
   /* Birlikte'deki ilerleme herkesin kendi listesine de işlenir. Tek yönlüdür: kendi listen Birlikte'yi değiştirmez.
      o: Birlikte kaydının önceki hali (yoksa null). tg: bu kişisel kayıt Birlikte'den doğdu. */
+  // bütçe: g_{kayıt} belgeleri; kayıt bütün olarak yazılır, son yazan geçerlidir
+  const btDocs = () => new Map([...Object.entries(S.bt.g), ['lim', { lim: S.bt.lim }]].map(([i, e]) => [i, JSON.stringify(e)]));
+  const btSet = (id, e) => col.doc('g_' + id).set({ ...e, by: S.me, _t: FV().serverTimestamp() }).catch(fail);
+  function btPush() { const now = btDocs(); for (const [i, t] of now) if (bb.get(i) !== t && !(i === 'lim' && !bb.has(i) && t === '{"lim":{}}')) { bb.set(i, t); btSet(i, JSON.parse(t)); } for (const i of [...bb.keys()]) if (!now.has(i)) { bb.delete(i); btSet(i, { del: true }); } }
+  function btApply(i, d) {
+    if (i === 'lim') { const t = JSON.stringify({ lim: d.lim || {} }); if (btDocs().get('lim') === t) return null; S.bt.lim = d.lim || {}; bb.set('lim', JSON.stringify({ lim: S.bt.lim })); return {}; }
+    if (d.del) { const e = S.bt.g[i]; bb.delete(i); if (!e) return null; delete S.bt.g[i]; return { x: `${catN(e)} ${tl(e.a)} silindi` }; }
+    if (!(d.a > 0) || !/^\d{4}-\d\d-\d\d$/.test(d.d)) return null; const e = {}, old = S.bt.g[i]; ['t', 'a', 'c', 'd', 'p', 'ts', 'n', 's'].forEach(k => { if (d[k] !== undefined) e[k] = d[k]; }); const t = JSON.stringify(e);
+    bb.set(i, t); if (old && ['t', 'a', 'c', 'd', 'p', 'ts', 'n', 's'].every(k => old[k] === e[k])) { S.bt.g[i] = e; return null; } S.bt.g[i] = e; return { x: `${catN(e)} ${tl(e.a)} ${old ? 'güncellendi' : 'ekledi'}` };
+  }
   const undone = new Set();
   function mir(k, it, o) {
     const L = S.sp[k] || (S.sp[k] = {}), W = it.w || {}, ow = o ? o.w : {}, ser = it.type === 'series', prog = it.st === 'done' || it.st === 'doing' && (!ser || Object.keys(W).length > 0);
@@ -55,7 +65,7 @@ const Sync = (() => {
     col.doc('_cfg').set({ bf: S.bf, _t: FV().serverTimestamp() }, { merge: true }).catch(fail); save(); redraw();
   }
   function push() {
-    if (!ready) return; mirror(); const now = docs(); N.save(JSON.stringify(S));
+    if (!ready) return; btPush(); mirror(); const now = docs(); N.save(JSON.stringify(S));
     const send = (id, data, merge) => col.doc(key(id)).set({ ...data, by: S.me, _t: FV().serverTimestamp() }, merge ? { merge: true } : {}).catch(fail);
     for (const [id, it] of now) { const n = encd(it), o = base.get(id); if (!o) send(id, n, false); else { const d = diff(o, n); if (!d) continue; send(id, d, true); } base.set(id, n); }
     for (const id of [...base.keys()]) if (!now.has(id)) { base.delete(id); send(id, { del: true }, false); }
@@ -81,9 +91,10 @@ const Sync = (() => {
         if (!c.doc.metadata.hasPendingWrites && d._t) S.last = Math.max(S.last || 0, d._t.toMillis());
         if (id === '_cfg') { if (d.bf) S.bf = { ...(S.bf || {}), ...d.bf }; if (JSON.stringify(S.n) !== JSON.stringify(d.n || {})) { S.n = d.n || {}; ch++; } return; }
         if (c.doc.metadata.hasPendingWrites) return;
+        if (id.startsWith('g_')) { const z = btApply(id.slice(2), d); if (z) { ch++; if (z.x && d.by && d.by !== S.me && S.n[d.by]) note = [S.n[d.by], z]; } return; }
         const r = apply(id, d); if (r) { ch++; if (d.by && d.by !== S.me && S.n[d.by]) note = [S.n[d.by], r]; }
       });
-      if (ch || s.docChanges().length) N.save(JSON.stringify(S)); if (ch) redraw(); if (note && !first && !shOn()) toast(`${note[0]}: ${note[1].t}${note[1].del ? ' çıkarıldı' : ' güncellendi'}`); if (first && ch) warm(); if (!filled && !(s.metadata && s.metadata.fromCache)) { filled = true; backfill(); } first = false;
+      if (ch || s.docChanges().length) N.save(JSON.stringify(S)); if (ch) redraw(); if (note && !first && !shOn()) toast(`${note[0]}: ${note[1].x || note[1].t + (note[1].del ? ' çıkarıldı' : ' güncellendi')}`); if (first && ch) warm(); if (!filled && !(s.metadata && s.metadata.fromCache)) { filled = true; backfill(); } first = false;
     }, e => { fail(e); setTimeout(() => state !== 'deny' && listen(), 15000); });
   }
   const code = () => { const a = new Uint8Array(26); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
@@ -98,7 +109,7 @@ const Sync = (() => {
     if (!firebase.auth().currentUser) { await new Promise(r => { const u = firebase.auth().onAuthStateChanged(() => { u(); r(); }); }); if (!firebase.auth().currentUser) await firebase.auth().signInAnonymously(); }
     col = db.collection('lists').doc(c).collection('items');
   }
-  function start() { base = new Map(); ready = true; for (const [id, it] of docs()) base.set(id, encd(it)); listen(); }
+  function start() { base = new Map(); ready = true; for (const [id, it] of docs()) base.set(id, encd(it)); bb = btDocs(); listen(); }
   /* ilk açılış */
   let mode = null;
   const page = h => { $('#gate').innerHTML = `<div class="tk"><div class="main" style="display:block;padding:24px 20px 26px">${h[0]}</div>${h[1]}</div>${h[2] || ''}`; $('#gate').classList.add('on'); };
