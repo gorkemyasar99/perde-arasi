@@ -67,8 +67,8 @@ function btMig() { // ilk sürümde "her ay var" işaretlenen harcamalar sabite 
 /* ---------- Uygulamalar ---------- */
 function rApps() {
   const l = bEnt(ayNow()), k = top2(l, 'k'), h = top2(l, 'h'), nk = nakit(), n = Object.values(S.sp.b || {}).filter(i => i.type === 'series' && i.st === 'doing' && nextEp(i) && aired(nextEp(i), i)).length;
-  const tile = (a, i, t, s) => `<button class="app ${(a === 'butce') === (uyg === 'butce') ? 'on' : ''}" data-a="${a}">${ic(i)}<div class="bc" style="font-size:25px;margin-top:auto">${t}</div><div class="mu sm">${s}</div></button>`;
-  return `<div class="pad"><h1>Uygulamalar</h1><div class="apps">${tile('butce', 'cuzdan', 'Bütçe', k ? `Bu ay kalan ${tl(k - h)}` : h ? `Bu ay ${tl(h)} gider` : nk ? `Nakit ${tl(nk.son)}` : 'Aylık kazanç ve harcama')}${tile('izle', 'home', 'Film ve dizi', n ? n + ' dizide sıradaki bölüm hazır' : 'Birlikte takip')}</div></div>`;
+  const tile = (a, i, t, s) => `<button class="app ${{ butce: 'butce', saglik: 'saglik', izle: 'film' }[a] === uyg ? 'on' : ''}" data-a="${a}">${ic(i)}<div class="bc" style="font-size:25px;margin-top:auto">${t}</div><div class="mu sm">${s}</div></button>`;
+  return `<div class="pad"><h1>Uygulamalar</h1><div class="apps">${tile('butce', 'cuzdan', 'Bütçe', k ? `Bu ay kalan ${tl(k - h)}` : h ? `Bu ay ${tl(h)} gider` : nk ? `Nakit ${tl(nk.son)}` : 'Aylık kazanç ve harcama')}${tile('izle', 'home', 'Film ve dizi', n ? n + ' dizide sıradaki bölüm hazır' : 'Birlikte takip')}${tile('saglik', 'kalp', 'Sağlık', 'Beslenme ve takviye notları')}</div></div>`;
 }
 
 /* ---------- Bütçe: Uygulamalar'dan açılan ana ekran ---------- */
