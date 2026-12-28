@@ -127,12 +127,13 @@ const HP = [
 ];
 
 /* ---------- Görünüm ---------- */
-const HS = { sek: 'konu', tk: 'tak', q: '', f: '' }, NAVS = [['konu', 'Konular', 'lib'], ['bes', 'Beslenme', 'elma'], ['tak', 'Takviye', 'hap'], ['gon', 'Gönderiler', 'list']];
+const HS = { sek: 'konu', tk: 'tak', q: '', f: '' }, NAVS = [['konu', 'Konular', 'defter'], ['bes', 'Beslenme', 'elma'], ['tak', 'Takviye', 'hap'], ['gon', 'Gönderiler', 'list']];
 const HTUR = { v: 'Video', k: 'Kaydırmalı', g: 'Görsel' }, HKO = [...HKN.map(k => [k[0], k[1]]), ['elim', 'Beslenme'], ['tak', 'Takviye ve tahlil']];
+const HI = { bag: 'bagirsak', cilt: 'damla', tir: 'kelebek', oto: 'kalkan', hor: 'dongu', kilo: 'tarti', beyin: 'beyin' };
 const hBlok = l => l.map(x => typeof x === 'string' ? `<p>${esc(x)}</p>` : x.h ? `<h2>${esc(x.h)}</h2>` : x.b ? `<${x.s ? 'ol' : 'ul'}>${x.b.map(y => `<li>${esc(y)}</li>`).join('')}</${x.s ? 'ol' : 'ul'}>` : x.t ? `<dl>${x.t.map(y => `<div><dt>${esc(y[0])}</dt><dd>${esc(y[1])}</dd></div>`).join('')}</dl>` : `<div class="kn"><b>Kontrol notu</b>${esc(HN[x.n][0])}${HN[x.n][2] ? `<button data-a="hUrl" data-x="${x.n}">Kaynak: ${esc(HN[x.n][1])}</button>` : ''}</div>`).join('');
 const hAlt = () => `<p class="mu sm hk">Dyt. Begüm Ordu’nun Instagram paylaşımlarından derlendi. Kontrol notları ona ait değil, uygulamaya sonradan eklendi. Bilgi içindir, muayenenin yerini tutmaz.<button class="more" data-a="hUrl" data-x="ig">Instagram sayfasını aç</button></p>`;
 const hSay = k => HP.filter(p => p[4].split(' ').includes(k));
-const hSat = p => `<button class="hr" data-a="hGon" data-x="${p[0]}"><span class="sp"><span style="display:block;font-weight:600">${esc(p[3])}</span><span class="mu sm">${fdate(p[1])} · ${HTUR[p[2]]}</span></span>${ic('next')}</button>`;
+const hSat = p => `<button class="hr" data-a="hGon" data-x="${p[0]}"><span class="sp"><span style="display:block;font-weight:600">${esc(p[3])}</span><span class="mu sm">${fdate(p[1])}, ${HTUR[p[2]].toLocaleLowerCase('tr')}</span></span>${ic('next')}</button>`;
 const hDuz = s => s.toLocaleLowerCase('tr').replace(/[’']/g, '').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const HM = new Map(HP.map(p => [p[0], hDuz(p[3] + ' ' + p[5].map(x => typeof x === 'string' ? x : x.b ? x.b.join(' ') : x.t ? x.t.flat().join(' ') : '').join(' '))]));
 function hList() {
@@ -140,13 +141,13 @@ function hList() {
   return `<p class="mu sm pad" style="margin:14px 0 4px">${l.length} gönderi</p>` + (l.map(hSat).join('') || empty('Bulamadım', 'Başka bir kelime dene ya da konu seçimini kaldır.'));
 }
 const rSaglik = () => ({
-  konu: () => bas('Sağlık') + `<div class="hks">${HKN.map(k => `<button class="hr" data-a="hKon" data-x="${k[0]}"><span class="sp"><span class="bc" style="display:block;font-size:25px">${k[1]}</span><span class="mu sm">${k[2]}</span></span>${ic('next')}</button>`).join('')}</div>`,
-  bes: () => bas('Beslenme') + `<div class="oku pad">${hBlok(HB)}</div>`,
-  tak: () => bas('Takviye ve tahlil') + `<div class="seg" style="margin:4px 0 0">${[['tak', 'Takviyeler'], ['tah', 'Tahliller']].map(x => `<button data-a="hTk" data-x="${x[0]}" class="${HS.tk === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="oku pad">${hBlok(HT[HS.tk])}</div>`,
-  gon: () => bas('Gönderiler') + `<div class="pad" style="margin-top:12px"><input class="fld" id="hq" type="search" autocomplete="off" placeholder="Ara: magnezyum, egzama…" value="${esc(HS.q)}"></div><div class="pad sar" style="margin-top:12px">${HKO.map(k => chip('hF', k[0], HS.f === k[0], k[1])).join('')}</div><div id="hl">${hList()}</div>`,
+  konu: () => bas('Sağlık') + `<div class="hks">${HKN.map(k => `<button class="hr" data-a="hKon" data-x="${k[0]}"><span class="ta">${ic(HI[k[0]])}</span><span class="sp"><span class="bc">${k[1]}</span><span class="mu sm">${k[2]}</span></span>${ic('next')}</button>`).join('')}</div>`,
+  bes: () => bas('Beslenme') + `<div class="syf" style="margin-top:14px">${hBlok(HB)}</div>`,
+  tak: () => bas('Takviye ve tahlil') + `<div class="seg" style="margin:4px 0 14px">${[['tak', 'Takviyeler'], ['tah', 'Tahliller']].map(x => `<button data-a="hTk" data-x="${x[0]}" class="${HS.tk === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div><div class="syf">${hBlok(HT[HS.tk])}</div>`,
+  gon: () => bas('Gönderiler') + `<div class="pad" style="margin-top:12px"><input class="fld" id="hq" type="search" autocomplete="off" placeholder="Ara: magnezyum, egzama…" value="${esc(HS.q)}"></div><div class="chips" style="margin-top:12px">${HKO.map(k => chip('hF', k[0], HS.f === k[0], k[1])).join('')}</div><div id="hl">${hList()}</div>`,
 }[HS.sek]() + hAlt());
-const rHKon = p => { const k = HKN.find(k => k[0] === p.id), l = hSay(p.id); return bar(k[1]) + `<div class="oku pad">${hBlok(k[3])}</div>${sec('İlgili gönderiler', [...l].reverse().map(hSat).join(''))}${hAlt()}`; };
-const rHGon = p => { const g = HP.find(g => g[0] === p.id); return bar('Gönderi') + `<div class="oku pad"><h1>${esc(g[3])}</h1><p class="mu sm" style="margin-top:6px">${fdate(g[1])} · ${HTUR[g[2]]}</p>${hBlok(g[5])}</div>${hAlt()}`; };
+const rHKon = p => { const k = HKN.find(k => k[0] === p.id), l = hSay(p.id); return bar(k[1]) + `<div class="syf">${hBlok(k[3])}</div>${sec('İlgili gönderiler', [...l].reverse().map(hSat).join(''))}${hAlt()}`; };
+const rHGon = p => { const g = HP.find(g => g[0] === p.id); return bar('Gönderi') + `<div class="syf"><h1>${esc(g[3])}</h1><p class="trh" style="margin-top:6px">${fdate(g[1])}, ${HTUR[g[2]].toLocaleLowerCase('tr')}</p>${hBlok(g[5])}</div>${hAlt()}`; };
 const hUst = () => { $('#t-saglik').scrollTop = 0; };
 Object.assign(A, {
   saglik() { HS.sek = 'konu'; go('saglik'); hUst(); }, hSek(e, x) { HS.sek = x; go('saglik'); hUst(); }, hTk(e, x) { HS.tk = x; draw(); hUst(); }, hF(e, x) { HS.f = HS.f === x ? '' : x; draw(); },

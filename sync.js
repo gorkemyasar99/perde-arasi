@@ -118,9 +118,9 @@ const Sync = (() => {
   function start() { base = new Map(); ready = true; for (const [id, it] of docs()) base.set(id, encd(it)); bb = btDocs(); listen(); }
   /* ilk açılış */
   let mode = null;
-  const page = h => { $('#gate').innerHTML = `<div class="tk"><div class="main" style="display:block;padding:24px 20px 26px">${h[0]}</div>${h[1]}</div>${h[2] || ''}`; $('#gate').classList.add('on'); };
+  const page = h => { odaR('ev'); $('#gate').innerHTML = `${MRK}<div class="tk"><div class="main" style="display:block;padding:24px 20px 26px">${h[0]}</div>${h[1]}</div>${h[2] || ''}`; $('#gate').classList.add('on'); };
   const inp = (id, ph) => `<input class="fld gf" id="${id}" autocomplete="off" maxlength="${id === 'gn' ? 24 : 300}" placeholder="${ph}">`;
-  function welcome() { mode = 'new'; page([`<h1>Perde Arası</h1><p style="margin:10px 0 18px">İzlediğiniz dizi ve filmleri birlikte takip edin. Sıradaki bölüm ikinizin telefonunda da hazır olsun.</p>${inp('gn', 'Adın')}`, `<button class="stub" id="gb">Ortak liste kur</button>`, `<button class="btn w1" id="gj" style="margin-top:14px">Davet linkim var</button>`]); $('#gb').onclick = create; $('#gj').onclick = askLink; }
+  function welcome() { mode = 'new'; page([`<h1>İkimiz</h1><p style="margin:10px 0 18px">Dizileriniz, bütçeniz ve sağlık notlarınız ikinizin telefonunda da hep aynı kalsın.</p>${inp('gn', 'Adın')}`, `<button class="stub" id="gb">Ortak liste kur</button>`, `<button class="btn w1" id="gj" style="margin-top:14px">Davet linkim var</button>`]); $('#gb').onclick = create; $('#gj').onclick = askLink; }
   function askLink() { page([`<h1>Davet linki</h1><p style="margin:10px 0 18px">Eşinden gelen linki buraya yapıştır.</p>${inp('gl', 'https://…')}`, `<button class="stub" id="gb">Listeyi aç</button>`, `<button class="btn w1" id="gx" style="margin-top:14px">Geri</button>`]); $('#gb').onclick = () => { const c = codeIn($('#gl').value); c ? join(c) : toast('Bu link bir davet linkine benzemiyor'); }; $('#gx').onclick = welcome; }
   const busy = on => { const b = $('#gb'); if (b) { b.disabled = on; b.style.opacity = on ? .5 : 1; } };
   const netErr = e => { console.warn(e && e.code, e && e.message); busy(false); toast('Bağlanamadım. İnterneti kontrol edip tekrar dene.'); };
@@ -128,7 +128,7 @@ const Sync = (() => {
   const lim = p => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('zaman')), 20000))]);
   async function create() { const nm = $('#gn').value.trim(); if (!nm) return toast('Önce adını yaz'); busy(true); const c = code(); try { await lim(connect(c)); await lim(col.doc('_cfg').set({ n: { p1: nm }, _t: FV().serverTimestamp() })); enter(c, 'p1', { p1: nm }); setTimeout(() => sheet(`<h2>Listen hazır, ${esc(nm)}</h2><p class="mu" style="margin:8px 0 18px">Eşine davet linkini gönder. iPhone'da linki Safari'de açıp Paylaş menüsünden "Ana Ekrana Ekle" desin.</p><button class="btn p w1" data-a="invite">Davet linkini gönder</button><button class="btn w1" style="margin-top:10px" data-a="close">Sonra</button>`), 500); } catch (e) { netErr(e); } }
   async function join(c) {
-    page([`<h1>Perde Arası</h1><p style="margin:10px 0 4px">Liste açılıyor…</p>`, `<div class="stub">&nbsp;</div>`]); let n;
+    page([`<h1>İkimiz</h1><p style="margin:10px 0 4px">Açılıyor…</p>`, `<div class="stub">&nbsp;</div>`]); let n;
     try { await lim(connect(c)); const d = await lim(col.doc('_cfg').get({ source: 'server' })); if (!d.exists) { toast('Bu davet linki geçerli değil'); return welcome(); } n = d.data().n || {}; }
     catch (e) { page([`<h1>Bağlanamadım</h1><p style="margin:10px 0 4px">İnterneti kontrol edip tekrar dene.</p>`, `<button class="stub" id="gb">Tekrar dene</button>`]); $('#gb').onclick = () => join(c); return; }
     const K = Object.keys(n);

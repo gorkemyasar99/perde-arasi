@@ -14,7 +14,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.ch
 const pad2 = n => String(n).padStart(2, '0');
 const iso = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 const today = () => iso(new Date());
-const fdate = s => { const d = new Date(s + 'T12:00'); if (isNaN(d)) return ''; return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
+const DF = {}, trt = (d, o) => { const k = Object.entries(o).join(); return (DF[k] || (DF[k] = new Intl.DateTimeFormat('tr-TR', o))).format(d); }; // biçimleyici her seferinde yeniden kurulmasın
+const fdate = s => { const d = new Date(s + 'T12:00'); if (isNaN(d)) return ''; return trt(d, { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
 const ndays = s => Math.round((new Date(s + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
 const inDays = s => { const n = ndays(s); return n <= 0 ? 'Bugün' : n === 1 ? 'Yarın' : n < 15 ? n + ' gün sonra' : fdate(s); };
 const mins = m => m >= 60 ? Math.floor(m / 60) + ' sa' + (m % 60 ? ' ' + m % 60 + ' dk' : '') : m + ' dk';
@@ -29,9 +30,50 @@ const P = {
   fis: '<path d="M6 3.500h12V20l-2-1.400-2 1.400-2-1.400L10 20l-2-1.400L6 20z"/><path d="M9.500 8.500h5M9.500 12.500h5"/>', tekrar: '<path d="M5 11a7 7 0 0 1 12-4l2 2M19 13a7 7 0 0 1-12 4l-2-2"/><path d="M19 5v4h-4M5 19v-4h4"/>', dilim: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.700 5.600M12 12H4"/>', terazi: '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.500 6h5zM19 7l-2.500 6h5z"/>',
   kalp: '<path d="M12 20S4 15 4 9.300A4.200 4.200 0 0 1 12 7.300a4.200 4.200 0 0 1 8 2C20 15 12 20 12 20z"/>', elma: '<path d="M12 8c-2-1.600-7-1.200-7 4.500C5 16.500 7.500 20 9.500 20c1 0 1.500-.5 2.500-.5s1.500.5 2.500.5c2 0 4.500-3.500 4.500-7.500C19 6.800 14 6.400 12 8zM12 8c0-2 .8-3.500 2.500-4.500"/>', hap: '<rect x="2.500" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M9.200 9.200l5.600 5.600"/>',
   kart: '<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M3.500 10h17M7 14.500h3"/>',
+  sepet: '<path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/>',
+  ev: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  simsek: '<path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/>',
+  otobus: '<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+  catal: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7"/>',
+  tisort: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"/>',
+  nabiz: '<path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>',
+  misir: '<path d="M18 8a2 2 0 0 0 0-4 2 2 0 0 0-4 0 2 2 0 0 0-4 0 2 2 0 0 0-4 0 2 2 0 0 0 0 4"/><path d="M10 22 9 8"/><path d="m14 22 1-14"/><path d="M20 8c.5 0 .9.4.8 1l-2.6 12c-.1.5-.7 1-1.2 1H7c-.6 0-1.1-.4-1.2-1L3.2 9c-.1-.6.3-1 .8-1Z"/>',
+  abone: '<path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/>',
+  banka: '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
+  hediye: '<path d="M12 7v14"/><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/><rect x="3" y="7" width="18" height="4" rx="1"/>',
+  nokta: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  canta: '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+  madalya: '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+  elpara: '<path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/>',
+  beyin: '<path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.707 6.294A3 3 0 1 0 12 5a3 3 0 1 0-5.707 1.294"/><path d="M17.996 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.465"/><path d="M19.967 17.482a4 4 0 1 1-7.967.517 4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.465"/><path d="M6.004 5.125a4 4 0 0 0-2.526 5.77"/>',
+  kalkan: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  tarti: '<circle cx="12" cy="5" r="3"/><path d="M6.5 8a2 2 0 0 0-1.905 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.925-2.54L19.4 9.5A2 2 0 0 0 17.48 8Z"/>',
+  damla: '<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05"/><path d="M12.56 6.6A11 11 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>',
+  takvim: '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+  para: '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+  asagi: '<path d="m6 9 6 6 6-6"/>',
+  tamam: '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
+  uyari: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  oksag: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  kumbara: '<path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"/><path d="M16 10h.01"/><path d="M2 8v1a2 2 0 0 0 2 2h1"/>',
+  bilgi: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  defter: '<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5"/><path d="M9.5 12H16"/><path d="M9.5 16H14"/>',
+  yaprak: '<path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/>',
+  geri: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  kisiler: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+  calar: '<path d="M16 2v3"/><path d="M17 15.5v1.7l1 .625"/><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"/><path d="M3 9h9.873"/><path d="M8 2v3"/><circle cx="17" cy="17" r="5"/>',
+  filtre: '<path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/>',
+  kulak: '<path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/><path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>',
+  dongu: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+  ay2: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  sofra: '<path d="M19.496 12a2.5 2.5 0 0 0 .399-2.214A2 2 0 0 0 20.32 6.5 2 2 0 0 0 19 3a2 2 0 0 0-1.5.68 2 2 0 0 0-3.287.424 2.5 2.5 0 0 0-3.189 2.06A3 3 0 0 0 12 12l4-4"/><path d="M4 12a1 1 0 0 0-.99 1.133A9 9 0 0 0 12 21a9 9 0 0 0 8.99-7.867A1 1 0 0 0 20 12z"/><path d="M7 21h10"/><path d="M9.85 6.907A3.5 3.5 0 0 0 5.05 12"/>',
+  bagirsak: '<path d="M6 3v3.500A2.500 2.500 0 0 0 8.500 9h7.750a2.625 2.625 0 0 1 0 5.250h-8.500a2.625 2.625 0 0 0 0 5.250H13a2 2 0 0 1 2 1.500"/>', kelebek: '<path d="M12 8v11M12 9.500C10.500 5.500 4 3 3.500 7.200c-.3 3 2.300 4.800 4.500 5-2 .3-3.500 2-3 4.200.6 2.700 5.500 2.400 7-2M12 9.500c1.500-4 8-6.500 8.500-2.300.3 3-2.300 4.800-4.500 5 2 .3 3.500 2 3 4.200-.6 2.700-5.500 2.400-7-2"/>',
   save: '<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M4 20h16"/>', up: '<path d="M12 16V5M7.500 9.500L12 5l4.500 4.500M4 20h16"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', trash: '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>'
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+
+// simge: adındaki iki i yan yana, biri başını diğerine yaslamış
+const MRK = '<svg class="mrk" viewBox="0 0 512 512" aria-hidden="true"><g stroke="none"><rect width="512" height="512" fill="#93203f"/><g transform="translate(-12 -3)"><g fill="#8fe0d6"><rect x="146" y="216" width="104" height="224" rx="52"/><circle cx="198" cy="136" r="62"/></g><g fill="#ffc09a" transform="rotate(-14 366 440)"><rect x="314" y="236" width="104" height="204" rx="52"/><circle cx="366" cy="156" r="62"/></g></g></g></svg>';
 
 /* ---------- Durum ---------- */
 const TYPES = ['movie', 'series', 'book', 'game'], TN = { movie: 'Film', series: 'Dizi', book: 'Kitap', game: 'Oyun' };
@@ -54,7 +96,11 @@ const my = it => (it.r || {})[S.me] || 0;
 const spName = k => k === 'b' ? 'Birlikte' : k === S.me ? 'Sadece ben' : S.n[k] || 'Diğer';
 const others = () => Object.keys(S.n).filter(k => k !== S.me);
 const spaces = () => ['b', S.me, ...others()].filter(Boolean);
-const spBar = () => S.me ? `<div class="chips" style="margin:14px 0 2px">${spaces().map(k => `<button class="chip ${SP === k ? 'on' : ''}" data-a="space" data-x="${k}">${esc(spName(k))}</button>`).join('')}</div>` : '';
+/* kişi işareti: herkesin bir harfi ve rengi var, ortak olan ikisi birden */
+const pk = p => /^p[1-4]$/.test(p) ? `var(--${p})` : 'var(--p5,#d9d2c6)';
+const harf = p => { const ad = k => (S.n[k] || '?').trim() || '?', b = k => ad(k)[0].toLocaleUpperCase('tr'); return Object.keys(S.n).some(k => k !== p && b(k) === b(p)) ? b(p) + (ad(p)[1] || '') : b(p); };
+const kb = p => S.n[p] ? `<span class="kb" style="--k:${pk(p)}" aria-hidden="true">${esc(harf(p))}</span>` : '<span class="kb iki" aria-hidden="true"><i></i><i></i></span>';
+const spBar = () => S.me ? `<div class="chips" style="margin:16px 0 2px">${spaces().map(k => `<button class="chip ${SP === k ? 'on' : ''}" data-a="space" data-x="${k}">${kb(k)}${esc(spName(k))}</button>`).join('')}</div>` : '';
 const R = new Map();
 const reg = o => { if (!S.items[o.id]) R.set(o.id, Object.assign(R.get(o.id) || {}, o)); return o; };
 const obj = id => S.items[id] || R.get(id);
@@ -158,14 +204,14 @@ const upcoming = () => all().filter(i => i.type === 'series' && (i.st === 'doing
   .concat(by('movie', 'plan').filter(i => i.date > today()).map(i => [[0, 0, '', i.date], i])).sort((a, b) => a[0][3].localeCompare(b[0][3]));
 function rHome() {
   const ready = by('series', 'doing').filter(i => { const e = nextEp(i); return e && aired(e, i); }), other = by(0, 'doing').filter(i => i.type === 'book' || i.type === 'game');
-  let h = `<div class="pad row"><div class="sp"><div class="mu">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Sırada ne var?</h1></div><div class="hik"><button class="ib" data-a="stat" aria-label="İstatistik">${ic('stat')}</button><button class="ib" data-a="dice" aria-label="Benim yerime seç">${ic('dice')}</button><button class="ib" data-a="settings" aria-label="Ayarlar">${ic('gear')}</button></div></div>${spBar()}`;
-  if (!all().length) h += `<div class="pad" style="margin-top:22px"><div class="tk" style="width:100%;max-width:none"><div class="main" style="display:block;padding:20px"><h2 style="font-size:30px">İlk biletin hazır</h2><p style="margin-top:8px">İzlediğin bir diziyi ara, kaldığın bölümü işaretle. Bundan sonra sıradaki bölüm ve devam filmleri burada seni bekler.</p></div><button class="stub" data-a="goFind">${ic('find')}Dizi veya film ara</button></div><button class="btn w1" style="margin-top:14px" data-a="quick">İzlediğim filmleri hızlıca işaretle</button></div>`;
+  let h = `<div class="pad row"><div class="sp"><div class="mu sm" style="font-weight:600">${new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>Sırada ne var?</h1></div><div class="hik"><button class="ib" data-a="stat" aria-label="İstatistik">${ic('stat')}</button><button class="ib" data-a="dice" aria-label="Benim yerime seç">${ic('dice')}</button><button class="ib" data-a="settings" aria-label="Ayarlar">${ic('gear')}</button></div></div>${spBar()}`;
+  if (!all().length) h += `<div class="pad" style="margin-top:22px"><div class="tk" style="width:100%;max-width:none"><div class="main" style="display:block;padding:22px 20px"><h2 style="font-size:30px">İlk biletin hazır</h2><p style="margin-top:8px">İzlediğin bir diziyi ara, kaldığın bölümü işaretle. Bundan sonra sıradaki bölüm ve devam filmleri burada seni bekler.</p></div><button class="stub" data-a="goFind">${ic('find')}Dizi veya film ara</button></div><button class="btn w1" style="margin-top:14px" data-a="quick">İzlediğim filmleri hızlıca işaretle</button></div>`;
   if (ready.length) h += `<section style="margin-top:18px"><div class="tks">${ready.slice(0, 15).map(ticket).join('')}</div></section>`;
   const sq = sequels();
   if (sq.length) h += sec('Devamı var', sq.slice(0, 5).map(sqRow).join(''), sq.length > 5 ? '<button class="more" data-a="allSq">Hepsi</button>' : '');
   if (other.length) h += sec('Elindekiler', other.map(it => `<div class="sq"><button class="row sp" data-a="open" data-x="${esc(it.id)}"><div style="width:60px">${ps(it, { nomk: 1 })}</div><div class="sp"><div class="n l2">${esc(T(it))}</div><div class="w">${it.type === 'book' ? it.pages ? `${it.pg || 0} / ${it.pages} sayfa` : `${it.pg || 0}. sayfa` : it.hr ? it.hr + ' saat oynandı' : 'Oynuyorsun'}</div>${it.type === 'book' && it.pages ? `<div class="pr" style="margin-top:8px"><b style="width:${Math.min(100, (it.pg || 0) / it.pages * 100)}%"></b></div>` : ''}</div></button><button class="btn s" data-a="prog" data-x="${esc(it.id)}">${it.type === 'book' ? 'Sayfa' : 'Saat'}</button></div>`).join(''));
   const up = upcoming();
-  if (up.length) h += sec('Takvim', up.slice(0, 8).map(([e, i]) => `<button class="sq" data-a="open" data-x="${esc(i.id)}">${ps(i, { nomk: 1 })}<div class="sp"><div class="n el">${esc(T(i))}</div><div class="w el">${e[0] ? `Sezon ${e[0]}, bölüm ${e[1]}` : 'Film'}</div></div><div style="font-weight:700;color:var(--gold)">${inDays(e[3])}</div></button>`).join(''));
+  if (up.length) h += sec('Takvim', up.slice(0, 8).map(([e, i]) => `<button class="sq" data-a="open" data-x="${esc(i.id)}">${ps(i, { nomk: 1 })}<div class="sp"><div class="n el">${esc(T(i))}</div><div class="w el">${e[0] ? `Sezon ${e[0]}, bölüm ${e[1]}` : 'Film'}</div></div><div class="za">${inDays(e[3])}</div></button>`).join(''));
   const pl = by(0, 'plan'); if (pl.length) h += sec('Listende bekleyenler', `<div class="scr">${pl.slice(0, 20).map(card).join('')}</div>`);
   if (recs) { const l = recs.list.filter(o => !S.items[o.id]).slice(0, 20); if (l.length) h += sec(recs.why, `<div class="scr">${l.map(card).join('')}</div>`); }
   return h;
@@ -249,10 +295,12 @@ function rStat() {
 const TABS = [['home', 'Bugün', rHome], ['find', 'Keşfet', rFind], ['lib', 'Kitaplığım', rLib], ['apps', 'Uygulamalar', () => rApps()], ['butce', 'Bütçe', () => rButce()], ['saglik', 'Sağlık', () => rSaglik()]]; let tab = 'home', uyg = 'film'; try { uyg = localStorage.getItem('uyg') || uyg; } catch (e) { }
 $('#tabs').innerHTML = TABS.map(t => `<main class="tab" id="t-${t[0]}"></main>`).join('');
 // alt çubuk açık uygulamaya göre değişir, en sağdaki Uygulamalar hep durur
-function navR() { const b = { butce: [NAVB, 'bSek', navB], saglik: [NAVS, 'hSek', () => HS.sek] }[uyg]; $('#nav').innerHTML = (b ? b[0] : TABS.slice(0, 3).map(t => [t[0], t[1], t[0]])).map(t => `<button data-a="${b ? b[1] : 'tab'}" data-x="${t[0]}" class="${(b ? tab === uyg && b[2]() === t[0] : tab === t[0]) ? 'on' : ''}">${ic(t[2])}${t[1]}</button>`).join('') + `<button data-a="tab" data-x="apps" class="${tab === 'apps' ? 'on' : ''}">${ic('apps')}Uygulamalar</button>`; }
+const ODA = () => tab === 'apps' ? 'ev' : uyg;
+function odaR(o) { const h = document.documentElement; h.dataset.oda = o || ODA(); let m = $('meta[name=theme-color]'); if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.append(m); } m.content = getComputedStyle(h).getPropertyValue('--bg').trim(); }
+function navR() { odaR(); const b = { butce: [NAVB, 'bSek', navB], saglik: [NAVS, 'hSek', () => HS.sek] }[uyg]; $('#nav').innerHTML = (b ? b[0] : TABS.slice(0, 3).map(t => [t[0], t[1], t[0]])).map(t => `<button data-a="${b ? b[1] : 'tab'}" data-x="${t[0]}" class="${(b ? tab === uyg && b[2]() === t[0] : tab === t[0]) ? 'on' : ''}">${ic(t[2])}${t[1]}</button>`).join('') + `<button data-a="tab" data-x="apps" class="${tab === 'apps' ? 'on' : ''}">${ic('apps')}Uygulamalar</button>`; }
 const kok = () => uyg === 'butce' || uyg === 'saglik' ? uyg : 'home', kokte = () => tab === kok() && (tab !== 'butce' || B.sek === 'ay') && (tab !== 'saglik' || HS.sek === 'konu'); // uygulamanın ilk ekranı
 function draw() { const e = $('#t-' + tab), y = e.scrollTop; keepX(e, () => e.innerHTML = TABS.find(t => t[0] === tab)[2]()); e.scrollTop = y; }
-function go(t) { const same = tab === t; tab = t; if (t !== 'apps') { uyg = t === 'butce' || t === 'saglik' ? t : 'film'; try { localStorage.setItem('uyg', uyg); } catch (e) { } } if (!kokte()) guard(); $$('.tab').forEach(e => e.classList.toggle('on', e.id === 't-' + t)); navR(); draw(); if (same) $('#t-' + t).scrollTo({ top: 0, behavior: 'smooth' }); if (t === 'find' && !F.list.length && !F.busy) fLoad(true); }
+function go(t) { const same = tab === t; if (!same) $('#toast').classList.remove('on'); tab = t; if (t !== 'apps') { uyg = t === 'butce' || t === 'saglik' ? t : 'film'; try { localStorage.setItem('uyg', uyg); } catch (e) { } } if (!kokte()) guard(); $$('.tab').forEach(e => e.classList.toggle('on', e.id === 't-' + t)); navR(); draw(); if (same) $('#t-' + t).scrollTo({ top: 0, behavior: 'smooth' }); if (t === 'find' && !F.list.length && !F.busy) fLoad(true); }
 $('#t-find').addEventListener('scroll', e => { const t = e.target; if (t.scrollTop + t.clientHeight > t.scrollHeight - 700) fLoad(); }, { passive: true });
 let guarded = false; const guard = () => { if (!guarded) { guarded = true; history.pushState({ g: 1 }, '', location.href); } };
 window.addEventListener('popstate', () => { guarded = false; if (window.onBack() && (pages.length || !kokte())) guard(); });
@@ -265,10 +313,14 @@ const shOn = () => $('#sheet').classList.contains('on');
 const quiet = () => { if (!pages.length && tab === 'home' && !shOn() && !$('.tear')) draw(); };
 const bar = (h, r = '') => `<div class="top"><button class="ib" data-a="back" aria-label="Geri">${ic('back')}</button><h2 class="sp el">${h}</h2>${r}</div>`;
 let shTag = null;
-function sheet(h, re) { $('#toast').classList.remove('on'); $('#sheet').innerHTML = h; $('#sheet').scrollTop = 0; $('#sheet').classList.add('on'); $('#shade').classList.add('on'); shTag = re || null; guard(); }
+const shK = `<button class="ib kapat" data-a="close" aria-label="Kapat">${ic('x')}</button>`;
+function sheet(h, re) { $('#toast').classList.remove('on'); $('#sheet').innerHTML = shK + h; $('#sheet').classList.toggle('alt0', h.includes('"altk"')); $('#sheet').scrollTop = 0; $('#sheet').classList.add('on'); $('#shade').classList.add('on'); shTag = re || null; guard(); }
 function unsheet() { if (!shOn()) return false; $('#sheet').classList.remove('on'); $('#shade').classList.remove('on'); blur(); shTag = null; refresh(); return true; }
 $('#shade').onclick = unsheet;
-let tt = 0, undo = null; function toast(m, u) { undo = u || null; $('#toast').innerHTML = `<span class="sp">${esc(m)}</span>${u ? '<button data-a="undo">Geri al</button>' : ''}`; $('#toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('#toast').classList.remove('on'), u ? 5000 : 2600); }
+let tt = 0, undo = null; function toast(m, u, L) { undo = u || null; $('#toast').innerHTML = `<span class="sp">${esc(m)}</span>${u ? '<button data-a="undo">Geri al</button>' : ''}${L ? `<div class="et">${L}</div>` : ''}`; $('#toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('#toast').classList.remove('on'), L ? 9000 : u ? 5000 : 2600); }
+$('#toast').addEventListener('click', e => { if (!e.target.closest('button')) $('#toast').classList.remove('on'); });
+/* klavye açılınca pencere üstünde kalsın (iPhone) */
+const vv = window.visualViewport; if (vv) { const k = () => { const h = vv.scale > 1.05 ? 0 : innerHeight - vv.height - vv.offsetTop; document.documentElement.style.setProperty('--kb', h > 80 ? Math.round(h) + 'px' : '0px'); }; vv.addEventListener('resize', k); vv.addEventListener('scroll', k); }
 window.onBack = () => { if (unsheet() || pop()) return true; if (!kokte()) { if (tab !== 'apps') { B.sek = 'ay'; HS.sek = 'konu'; } go(kok()); return true; } flush(); return false; };
 
 /* ---------- Ayrıntı ---------- */
@@ -286,7 +338,7 @@ function rDetail(p) {
   const st = inLib(it) ? it.st : '', s = ST[it.type], ks = Object.keys(s), meta = [it.type === 'book' ? it.year : sub(it), it.type !== 'game' && it.runtime ? mins(it.runtime) + (it.type === 'series' ? ' / bölüm' : '') : '', it.type === 'book' && it.pages ? it.pages + ' sayfa' : ''].filter(Boolean).join(' · ');
   const desc = it.descTr || it.desc, pr = it.type !== 'series' && st !== 'done' ? prevIn(it) : null, nx = it.type !== 'series' && st === 'done' ? nextIn(it) : null;
   let h = `<div class="fl"><button class="ib" data-a="back" aria-label="Geri">${ic('back')}</button>${st ? `<button class="ib" data-a="itemMenu" data-x="${esc(it.id)}" aria-label="Not ve düzenle">${ic('pen')}</button>` : ''}</div>
-  <div class="hero" style="--h:${hue(it.title || '')}"><div class="bg">${imgT(it.bg)}</div><div class="f">${ps(it, { nomk: 1, big: 1 })}<div class="sp"><h1>${esc(T(it))}</h1>${it.tr && it.tr !== it.title ? `<div class="mu" style="margin-top:4px">${esc(it.title)}</div>` : ''}${it.author ? `<div style="margin-top:4px;font-weight:600">${esc(it.author)}</div>` : ''}<div class="mu sm" style="margin-top:6px">${esc(meta)}</div>${it.rating ? `<div style="margin-top:6px;font-weight:700;color:var(--gold)">${/^tt/.test(it.id) ? 'IMDb ' : ''}${it.rating.toFixed(1)}</div>` : it.meta ? `<div style="margin-top:6px;font-weight:700;color:var(--gold)">Metacritic ${it.meta}</div>` : ''}</div></div></div><div class="pad">
+  <div class="hero" style="--h:${hue(it.title || '')}"><div class="bg">${imgT(it.bg)}</div><div class="f">${ps(it, { nomk: 1, big: 1 })}<div class="sp"><h1>${esc(T(it))}</h1>${it.tr && it.tr !== it.title ? `<div class="mu" style="margin-top:4px">${esc(it.title)}</div>` : ''}${it.author ? `<div style="margin-top:4px;font-weight:600">${esc(it.author)}</div>` : ''}<div class="mu sm" style="margin-top:6px">${esc(meta)}</div>${it.rating ? `<div class="pu">${/^tt/.test(it.id) ? 'IMDb ' : ''}${it.rating.toFixed(1)}</div>` : it.meta ? `<div class="pu">Metacritic ${it.meta}</div>` : ''}</div></div></div><div class="pad">
   ${S.me && !st ? `<p class="mu sm" style="margin-top:16px">${SP === 'b' ? 'Birlikte listesine eklenir, izledikçe ikinizin özel listesine de işlenir' : SP === S.me ? 'Kendi listene eklenir' : esc(spName(SP)) + ' listesine eklenir'}</p>` : ''}<div class="st4 ${ks.length === 3 ? 'n3' : ''}">${ks.map(k => `<button class="${st === k ? 'on' : ''}" data-a="st" data-x="${esc(it.id)}" data-v="${k}">${ic(SI[k])}${s[k]}</button>`).join('')}</div>`;
   if (st && it.tg && SP !== 'b') h += `<p class="mu sm" style="margin-top:14px">Birlikte listesinden geldi</p>`;
   if (pr) h += memBtn(pr.m, 'Önce bu var', 'warn');
@@ -308,7 +360,7 @@ function rDetail(p) {
 }
 const memBtn = (m, l, i) => { reg({ ...m }); return `<button class="warn" data-a="openM" data-x="${esc(m.id)}">${ic(i)}<div class="sp"><div class="mu sm">${l}</div><b>${esc(T(lib(m) || m))}</b> <span class="mu">${m.year || ''}</span></div>${ic('next')}</button>`; };
 const cardM = m => card({ ...m, tr: (lib(m) || m).tr }).replace('data-a="open"', 'data-a="openM"').replace('<div class="s el">', out(m) ? '<div class="s el">' : '<div class="s el">Yakında ');
-const pn = it => `<div class="pn">${Array.from({ length: 10 }, (_, i) => `<button class="${my(it) >= i + 1 ? 'on' : ''}" data-a="rate" data-x="${esc(it.id)}" data-v="${i + 1}" aria-label="${i + 1} puan">${i + 1}</button>`).join('')}</div>${others().filter(k => it.r && it.r[k]).map(k => `<p class="mu sm" style="margin-top:8px">${esc(S.n[k])} ${it.r[k]} verdi</p>`).join('')}`;
+const pn = it => `<div class="pn">${Array.from({ length: 10 }, (_, i) => `<button class="${my(it) >= i + 1 ? 'on' : ''}" data-a="rate" data-x="${esc(it.id)}" data-v="${i + 1}" aria-label="${i + 1} puan">${i + 1}</button>`).join('')}</div>${others().filter(k => it.r && it.r[k]).map(k => `<p class="row" style="gap:8px;margin-top:11px">${kb(k)}<span class="mu">${esc(S.n[k])} ${it.r[k]} verdi</span></p>`).join('')}`;
 function seasons(it, p) {
   const g = {}, w = it.w || {}, n = nextEp(it); it.eps.forEach(e => (g[e[0]] = g[e[0]] || []).push(e));
   return `<section class="sec pad"><h2>Bölümler</h2>${Object.keys(g).map(s => {
@@ -320,7 +372,7 @@ function seasons(it, p) {
 async function doneSheet(it) {
   const body = () => { const n = it.type === 'series' ? null : nextIn(it), x = n && lib(n.m); if (n) reg({ ...n.m }); return `<h2 style="font-size:28px">${esc(T(it))}</h2><p class="mu" style="margin-top:4px">${it.type === 'book' ? 'Okudun.' : it.type === 'movie' ? 'İzledin.' : 'Bitirdin.'} Kaç puan verirsin?</p>${pn(it)}
   ${n ? `<div style="margin-top:22px;font-weight:700">${esc(n.c.n)}, sıradaki</div><div class="sq">${ps(x || n.m, { nomk: 1 })}<div class="sp"><div class="n l2">${esc(T(x || n.m))}</div><div class="w">${n.m.year || ''} · ${n.i + 1} / ${n.c.m.length}</div></div></div><div class="row"><button class="btn p sp" data-a="addM" data-x="${esc(n.m.id)}">${x ? 'Listende, aç' : 'Listeme ekle'}</button><button class="btn" data-a="close">Kapat</button></div>` : `<button class="btn w1" style="margin-top:22px" data-a="close">Tamam</button>`}`; };
-  const re = () => { if (shTag === re) $('#sheet').innerHTML = body(); }; sheet(body(), re);
+  const re = () => { if (shTag === re) $('#sheet').innerHTML = shK + body(); }; sheet(body(), re);
   if (!it.upd) { await soft(loadMain(it), 0); save(); } await extra(it); re();
 }
 
@@ -328,7 +380,7 @@ async function doneSheet(it) {
 function openUni(i) {
   const p = push(() => {
     const o = ORDERS[i], M = o[2].map((_, j) => omem(i, j)), n = M.filter(isDone).length, nx = M.findIndex(m => !isDone(m) && out(m));
-    return bar(esc(o[0])) + `<div class="pad"><p class="mu">${esc(o[1])}</p><div class="pr" style="margin-top:14px"><b style="width:${n / M.length * 100}%"></b></div><div class="mu sm" style="margin:7px 0 10px">${n} / ${M.length} izlendi</div></div>${M.map((m, j) => { const x = lib(m), f = !out(m); reg({ ...m }); return `<div class="sq" ${f ? 'style="opacity:.6"' : ''}><button class="row sp" data-a="openM" data-x="${esc(m.id)}"><div style="width:60px">${ps(x || m, { nomk: 1 })}</div><div class="sp"><div class="w">${j === nx ? '<b style="color:var(--gold)">Sırada bu var</b>' : j + 1 + '. film'}</div><div class="n l2">${esc(T(x || m))}</div><div class="w">${m.year}${f ? ', henüz çıkmadı' : ''}</div></div></button>${f ? '' : `<button class="ib" data-a="uTick" data-x="${i}.${j}" aria-label="${esc(m.title)} izlendi"><span class="ck ${isDone(m) ? 'on' : ''}">${ic('tick')}</span></button>`}</div>`; }).join('')}`;
+    return bar(esc(o[0])) + `<div class="pad"><p class="mu">${esc(o[1])}</p><div class="pr" style="margin-top:14px"><b style="width:${n / M.length * 100}%"></b></div><div class="mu sm" style="margin:7px 0 10px">${n} / ${M.length} izlendi</div></div>${M.map((m, j) => { const x = lib(m), f = !out(m); reg({ ...m }); return `<div class="sq" ${f ? 'style="opacity:.6"' : ''}><button class="row sp" data-a="openM" data-x="${esc(m.id)}"><div style="width:60px">${ps(x || m, { nomk: 1 })}</div><div class="sp"><div class="w">${j === nx ? '<b style="color:var(--sar)">Sırada bu var</b>' : j + 1 + '. film'}</div><div class="n l2">${esc(T(x || m))}</div><div class="w">${m.year}${f ? ', henüz çıkmadı' : ''}</div></div></button>${f ? '' : `<button class="ib" data-a="uTick" data-x="${i}.${j}" aria-label="${esc(m.title)} izlendi"><span class="ck ${isDone(m) ? 'on' : ''}">${ic('tick')}</span></button>`}</div>`; }).join('')}`;
   });
   (async () => { for (let j = 0; j < ORDERS[i][2].length; j++) { if (!pages.includes(p)) return; const m = omem(i, j); if (!m.real && await soft(real(m), null) && cur() === p) p.redraw(); } })();
 }
@@ -344,7 +396,7 @@ function openSettings() {
     return bar('Ayarlar') + `<div class="pad"><h2 style="margin-top:14px">Ortak liste</h2><p class="mu" style="margin-top:6px">${esc([S.me].concat(others()).map(k => S.n[k]).filter(Boolean).join(' ve '))}. ${window.Sync ? Sync.text() : ''}</p>
   ${li('invite', 'plus', 'Eşini davet et', 'Linki gönder, açınca aynı listeyi görür')}
   <h2 style="margin-top:22px">Liste</h2>${li('bulk', 'list', 'Toplu ekle', 'Adları alt alta yapıştır, hepsi bulunup eklensin')}${li('bImp', 'up', 'Yedekten ekle', 'Eski uygulamanın yedek dosyasını seç')}${li('bExp', 'save', 'Yedek indir', 'Tüm listeler ve bütçe tek dosyada')}${li('csv', 'list', 'Excel için dışa aktar', esc(spName(SP)) + ' listesi, CSV olarak')}
-  <h2 style="margin-top:22px">Kaynaklar</h2><p class="mu sm" style="margin-top:8px;line-height:1.6">Film ve dizi bilgisi Cinemeta, ek dizi ve bölüm bilgisi <a href="https://www.tvmaze.com" target="_blank" rel="noopener" style="color:inherit">TVmaze</a> (CC BY-SA), Türkçe adlar ve seri sıraları Wikidata ve Vikipedi (CC BY-SA), oyunlar Steam ve Wikidata, kitaplar Wikidata ve Open Library.</p></div>`;
+  <h2 style="margin-top:22px">Kaynaklar</h2><p class="mu sm" style="margin-top:8px;line-height:1.6">Film ve dizi bilgisi Cinemeta, ek dizi ve bölüm bilgisi <a href="https://www.tvmaze.com" target="_blank" rel="noopener" style="color:inherit">TVmaze</a> (CC BY-SA), Türkçe adlar ve seri sıraları Wikidata ve Vikipedi (CC BY-SA), oyunlar Steam ve Wikidata, kitaplar Wikidata ve Open Library. Simgelerin bir kısmı <a href="https://lucide.dev" target="_blank" rel="noopener" style="color:inherit">Lucide</a> (ISC).</p></div>`;
   });
 }
 function openBulk() {
@@ -396,19 +448,19 @@ const A = {
   bulk: openBulk, bType(e, x) { const b = cur().b; if ($('#btxt')) b.txt = $('#btxt').value; if (b.res && b.i < b.n) return; b.type = x; b.res = null; if (!ST[x][b.st]) b.st = 'done'; cur().redraw(); }, bSt(e, x) { const b = cur().b; if ($('#btxt')) b.txt = $('#btxt').value; b.st = x; cur().redraw(); }, bTog(e, x) { const r = cur().b.res[x]; r.on = !r.on; cur().redraw(); },
   async bGo() { const p = cur(), b = p.b; b.txt = $('#btxt').value; const q = [...new Set(b.txt.split('\n').map(s => s.trim()).filter(Boolean))].slice(0, 300); if (!q.length) return toast('Önce birkaç ad yaz'); b.res = []; b.n = q.length; b.i = 0; p.redraw(); for (const s of q) { const y = (s.match(/\s\(?(19|20)\d\d\)?$/) || [''])[0], n = y ? s.slice(0, -y.length).trim() : s; let l = await soft(search(b.type, n, () => { }), []); if (y) l = [...l.filter(o => Math.abs(o.year - yr(y)) < 2), ...l]; b.res.push({ q: s, o: l[0] || null, on: !!l[0] }); b.i++; if (!pages.includes(p)) return; if (cur() === p) p.redraw(); } },
   bAdd() { const b = cur().b, l = b.res.filter(r => r.on && r.o).map(r => r.o); pop(); l.forEach(o => { const h = S.items[o.id]; if (!h) { add(o, b.st); delete o.dd; } else if (h.st === 'plan') add(h, b.st); }); refresh(); toast(l.length + ' tane eklendi'); warm(); },
-  bExp() { flush(); N.exportFile('perde-arasi-yedek-' + today() + '.json', 'application/json', JSON.stringify(S)); }, bImp: () => N.importFile(),
-  csv() { const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; N.exportFile('perde-arasi-liste-' + today() + '.csv', 'text/csv', '\ufeff' + [['Tür', 'Ad', 'Orijinal ad', 'Yazar', 'Yıl', 'Durum', 'Puanım', 'Kaldığım yer', 'Bitirme tarihi', 'Not'], ...all().map(i => { const n = i.type === 'series' && nextEp(i); return [TN[i.type], T(i), i.title, i.author, i.year || '', ST[i.type][i.st], my(i) || '', n ? `S${n[0]} B${n[1]}` : i.pg || i.hr || '', i.dd, i.note]; })].map(r => r.map(q).join(';')).join('\r\n')); },
+  bExp() { flush(); N.exportFile('ikimiz-yedek-' + today() + '.json', 'application/json', JSON.stringify(S)); }, bImp: () => N.importFile(),
+  csv() { const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; N.exportFile('ikimiz-film-listesi-' + today() + '.csv', 'text/csv', '\ufeff' + [['Tür', 'Ad', 'Orijinal ad', 'Yazar', 'Yıl', 'Durum', 'Puanım', 'Kaldığım yer', 'Bitirme tarihi', 'Not'], ...all().map(i => { const n = i.type === 'series' && nextEp(i); return [TN[i.type], T(i), i.title, i.author, i.year || '', ST[i.type][i.st], my(i) || '', n ? `S${n[0]} B${n[1]}` : i.pg || i.hr || '', i.dd, i.note]; })].map(r => r.map(q).join(';')).join('\r\n')); },
   space(e, x) { flush(); SP = x; R.clear(); recs = null; $$('.tab').forEach(t => t.scrollTop = 0); draw(); if (cur()) cur().redraw(); loadRecs(); warm(); },
   move(e, x, v) { if (v === SP) return; const it = S.items[x], from = SP; it.note = $('#nt') ? $('#nt').value.trim() : it.note; const t = S.sp[v] || (S.sp[v] = {}); flush();
     if (from === 'b') for (const k in S.sp) if (k !== 'b' && k !== v && S.sp[k][x] && S.sp[k][x].tg) delete S.sp[k][x];
     delete it.tg; if (t[x]) { const o = t[x]; o.w = { ...(it.w || {}), ...(o.w || {}) }; o.r = { ...(it.r || {}), ...(o.r || {}) }; delete o.tg; if (it.st === 'done' && o.type !== 'series') o.st = 'done'; if (o.type === 'series' && Object.keys(o.w).length && o.st === 'plan') o.st = 'doing'; syncSeries(o); } else t[x] = it;
     delete S.sp[from][x]; save(); $('#sheet').classList.remove('on'); $('#shade').classList.remove('on'); shTag = null; while (pages.length) pages.pop().el.remove(); draw(); toast(T(it) + ' taşındı: ' + spName(v)); },
-  async invite() { const u = Sync.link(); try { if (navigator.share) { await navigator.share({ title: 'Perde Arası', text: 'Birlikte film ve dizi listemiz', url: u }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(u); toast('Davet linki kopyalandı'); } catch (e) { sheet(`<h2>Davet linki</h2><textarea class="fld" rows="4" readonly style="margin-top:14px">${esc(u)}</textarea><button class="btn p w1" style="margin-top:14px" data-a="close">Tamam</button>`); } }
+  async invite() { const u = Sync.link(); try { if (navigator.share) { await navigator.share({ title: 'İkimiz', text: 'İkimizin ortak uygulaması. Linki aç, adını yaz.', url: u }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(u); toast('Davet linki kopyalandı'); } catch (e) { sheet(`<h2>Davet linki</h2><textarea class="fld" rows="4" readonly style="margin-top:14px">${esc(u)}</textarea><button class="btn p w1" style="margin-top:14px" data-a="close">Tamam</button>`); } }
 };
 window.onImport = t => {
   let d; try { d = JSON.parse(t); } catch (e) { }
   const src = d && d.sp ? d.sp : d && d.items && typeof d.items === 'object' ? { [SP]: d.items } : null;
-  if (!src) return toast('Bu dosya bir Perde Arası yedeği değil');
+  if (!src) return toast('Bu dosya İkimiz yedeği değil');
   const n = Object.values(src).reduce((a, x) => a + Object.keys(x || {}).length, 0);
   sheet(`<h2>${n} kayıt bulundu</h2><p class="mu" style="margin-top:6px">${d.sp ? 'Kendi listelerine' : esc(spName(SP)) + ' listesine'} eklenecek. Zaten olanlara dokunulmaz.</p><button class="btn p w1" style="margin-top:18px" id="imp">Ekle</button><button class="btn w1" style="margin-top:10px" data-a="close">Vazgeç</button>`);
   $('#imp').onclick = () => { let c = 0; for (const k in src) { const to = S.sp[k] || (S.sp[k] = {}); for (const id in src[k]) { const it = src[k][id]; if (to[id] || !it || !it.title || !TYPES.includes(it.type)) continue; if (it.my) it.r = { [S.me]: it.my }; delete it.my; to[id] = it; c++; } } if (d.bt && d.bt.g) for (const i in d.bt.g) if (!S.bt.g[i]) { S.bt.g[i] = d.bt.g[i]; c++; } if (d.bt) { ['s', 'va', 'kr', 'lim'].forEach(k => { for (const i in d.bt[k] || {}) if (!S.bt[k][i]) { S.bt[k][i] = d.bt[k][i]; c++; } }); if (d.bt.nk && !S.bt.nk) S.bt.nk = d.bt.nk; } save(); unsheet(); toast(c + ' kayıt eklendi'); warm(); };
