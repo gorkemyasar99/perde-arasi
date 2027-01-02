@@ -35,6 +35,21 @@ const Sync = (() => {
     if (!(d.a > 0) || !/^\d{4}-\d\d-\d\d$/.test(d.d)) return null; const e = {}, old = S.bt.g[i], F = ['t', 'a', 'c', 'd', 'p', 'ts', 'n', 's', 'tk', 'o', 'kr']; F.forEach(k => { if (d[k] !== undefined) e[k] = d[k]; }); const t = JSON.stringify(e);
     bb.set(i, t); if (old && F.every(k => old[k] === e[k])) { S.bt.g[i] = e; return null; } S.bt.g[i] = e; return { x: `${catN(e)} ${tl(e.a)} ${old ? 'güncellendi' : 'ekledi'}` };
   }
+  /* alınacaklar: g_ls-{ürün} belgeleri. Yalnız değişen alanlar gider: biri tiklerken öteki not yazarsa ikisi de kalır.
+     Yeni yazılan da birleştirilerek gider: öteki telefonun bildiği ama buraya daha gelmemiş geçmiş silinmesin.
+     g_ ile başladığı için bu bölümü bilmeyen eski sürüm bu belgelere dokunmaz. */
+  const LA = ['n', 'm', 'p', 'ts', 'b', 'bt', 'h', 'g', 'r']; let lb = new Map();
+  const lsSade = e => { const o = {}; LA.forEach(k => { const v = e[k]; if (v !== undefined && v !== null && v !== '' && v !== 0) o[k] = Array.isArray(v) ? [...v] : v; }); return o; };
+  const lsSon = () => new Map(Object.entries(S.ls).map(([i, e]) => [i, lsSade(e)]));
+  const lsYolla = (i, d, m) => col.doc('g_ls-' + i).set({ ...d, by: S.me, _t: FV().serverTimestamp() }, m ? { merge: true } : {}).catch(fail);
+  function lsPush() {
+    const now = lsSon(); for (const [i, n] of now) { const o = lb.get(i), p = {}; if (!o) { ['b', 'bt', 'g', 'del'].forEach(k => { p[k] = FV().delete(); }); lb.set(i, n); lsYolla(i, { ...p, ...n }, 1); continue; } LA.forEach(k => { if (JSON.stringify(o[k]) !== JSON.stringify(n[k])) p[k] = n[k] === undefined ? FV().delete() : n[k]; }); if (Object.keys(p).length) { lb.set(i, n); lsYolla(i, p, 1); } }
+    for (const i of [...lb.keys()]) if (!now.has(i)) { lb.delete(i); lsYolla(i, { del: true }); }
+  }
+  function lsApply(i, d) { // -> { ne: ekledi | '' }, değişmediyse null
+    const o = S.ls[i]; if (d.del) { lb.delete(i); if (!o) return null; delete S.ls[i]; return { i, ne: '' }; } if (!d.n || typeof d.n !== 'string') return null;
+    const n = lsSade(d), ayni = o && JSON.stringify(lsSade(o)) === JSON.stringify(n); lb.set(i, n); if (ayni) return null; S.ls[i] = { ...n }; return { i, ne: !n.g && !n.bt && (!o || o.g || o.bt) ? 'ekledi' : '' };
+  }
   const undone = new Set();
   function mir(k, it, o) {
     const L = S.sp[k] || (S.sp[k] = {}), W = it.w || {}, ow = o ? o.w : {}, ser = it.type === 'series', prog = it.st === 'done' || it.st === 'doing' && (!ser || Object.keys(W).length > 0);
@@ -71,7 +86,7 @@ const Sync = (() => {
     col.doc('_cfg').set({ bf: S.bf, _t: FV().serverTimestamp() }, { merge: true }).catch(fail); save(); redraw();
   }
   function push() {
-    if (!ready) return; btPush(); mirror(); const now = docs(); N.save(JSON.stringify(S));
+    if (!ready) return; btPush(); lsPush(); mirror(); const now = docs(); N.save(JSON.stringify(S));
     const send = (id, data, merge) => col.doc(key(id)).set({ ...data, by: S.me, _t: FV().serverTimestamp() }, merge ? { merge: true } : {}).catch(fail);
     for (const [id, it] of now) { const n = encd(it), o = base.get(id); if (!o) send(id, n, false); else { const d = diff(o, n); if (!d) continue; send(id, d, true); } base.set(id, n); }
     for (const id of [...base.keys()]) if (!now.has(id)) { base.delete(id); send(id, { del: true }, false); }
@@ -87,20 +102,22 @@ const Sync = (() => {
     return { t: T(k), sp };
   }
   let shown = false;
-  function redraw() { const f = document.activeElement; if (shOn() || f && /INPUT|TEXTAREA/.test(f.tagName) || $('.tear')) { if (!shown) { shown = true; setTimeout(() => { shown = false; redraw(); }, 1500); } return; } if (pages.length) cur().redraw(); else if (tab === 'find') drawF(); else draw(); }
+  function redraw(L) { if (tab === 'liste' && LS.sek === 'liste' && !pages.length && !shOn()) return lsUzak(L || []); const f = document.activeElement; if (shOn() || f && /INPUT|TEXTAREA/.test(f.tagName) || $('.tear')) { if (!shown) { shown = true; setTimeout(() => { shown = false; redraw(); }, 1500); } return; } if (pages.length) cur().redraw(); else if (tab === 'find') drawF(); else draw(); }
   function listen() {
     off && off(); let first = true, filled = false; const from = Math.max(0, (S.last || 0) - 120000);
     off = col.where('_t', '>', new Date(from)).onSnapshot({ includeMetadataChanges: true }, s => {
-      if (saveT) flush(); state = 'on'; let ch = 0, note = null;
+      if (saveT) flush(); state = 'on'; let ch = 0, note = null; const ls = [];
       s.docChanges().forEach(c => {
         if (c.type === 'removed') return; const d = c.doc.data({ serverTimestamps: 'estimate' }), id = c.doc.id;
         if (!c.doc.metadata.hasPendingWrites && d._t) S.last = Math.max(S.last || 0, d._t.toMillis());
         if (id === '_cfg') { if (d.bf) S.bf = { ...(S.bf || {}), ...d.bf }; if (JSON.stringify(S.n) !== JSON.stringify(d.n || {})) { S.n = d.n || {}; ch++; } return; }
         if (c.doc.metadata.hasPendingWrites) return;
+        if (id.startsWith('g_ls-')) { const z = lsApply(id.slice(5), d); if (z) { ch++; ls.push({ ...z, by: d.by }); } return; }
         if (id.startsWith('g_')) { const z = btApply(id.slice(2), d); if (z) { ch++; if (z.x && d.by && d.by !== S.me && S.n[d.by]) note = [S.n[d.by], z]; } return; }
         const r = apply(id, d); if (r) { ch++; if (d.by && d.by !== S.me && S.n[d.by]) note = [S.n[d.by], r]; }
       });
-      if (ch || s.docChanges().length) N.save(JSON.stringify(S)); if (ch) redraw(); if (note && !first && !shOn()) toast(`${note[0]}: ${note[1].x || note[1].t + (note[1].del ? ' çıkarıldı' : ' güncellendi')}`); if (first && ch) warm(); if (!filled && !(s.metadata && s.metadata.fromCache)) { filled = true; backfill(); btMig(); } first = false;
+      if (ch || s.docChanges().length) N.save(JSON.stringify(S)); const le = ls.filter(z => z.ne && z.by !== S.me && S.n[z.by]); if (le.length && !(tab === 'liste' && LS.sek === 'liste' && !pages.length)) note = [S.n[le[0].by], { x: `alınacaklara ${le.length > 1 ? lsSay(le.length) : lsAd(S.ls[le[0].i])} ekledi` }];
+      if (ch) redraw(ls.map(z => z.i)); if (note && !first && !shOn()) toast(`${note[0]}: ${note[1].x || note[1].t + (note[1].del ? ' çıkarıldı' : ' güncellendi')}`); if (first && ch) warm(); if (!filled && !(s.metadata && s.metadata.fromCache)) { filled = true; backfill(); btMig(); } first = false;
     }, e => { fail(e); setTimeout(() => state !== 'deny' && listen(), 15000); });
   }
   const code = () => { const a = new Uint8Array(26); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); };
@@ -115,12 +132,12 @@ const Sync = (() => {
     if (!firebase.auth().currentUser) { await new Promise(r => { const u = firebase.auth().onAuthStateChanged(() => { u(); r(); }); }); if (!firebase.auth().currentUser) await firebase.auth().signInAnonymously(); }
     col = db.collection('lists').doc(c).collection('items');
   }
-  function start() { base = new Map(); ready = true; for (const [id, it] of docs()) base.set(id, encd(it)); bb = btDocs(); listen(); }
+  function start() { base = new Map(); ready = true; for (const [id, it] of docs()) base.set(id, encd(it)); bb = btDocs(); lb = lsSon(); if (!S.lsv) { S.last = 0; S.lsv = 1; } listen(); } // lsv: eski sürüm açıkken gelmiş alınacaklar kaçmasın diye bir kez baştan okunur
   /* ilk açılış */
   let mode = null;
   const page = h => { odaR('ev'); $('#gate').innerHTML = `${MRK}<div class="tk"><div class="main" style="display:block;padding:24px 20px 26px">${h[0]}</div>${h[1]}</div>${h[2] || ''}`; $('#gate').classList.add('on'); };
   const inp = (id, ph) => `<input class="fld gf" id="${id}" autocomplete="off" maxlength="${id === 'gn' ? 24 : 300}" placeholder="${ph}">`;
-  function welcome() { mode = 'new'; page([`<h1>İkimiz</h1><p style="margin:10px 0 18px">Dizileriniz, bütçeniz ve sağlık notlarınız ikinizin telefonunda da hep aynı kalsın.</p>${inp('gn', 'Adın')}`, `<button class="stub" id="gb">Ortak liste kur</button>`, `<button class="btn w1" id="gj" style="margin-top:14px">Davet linkim var</button>`]); $('#gb').onclick = create; $('#gj').onclick = askLink; }
+  function welcome() { mode = 'new'; page([`<h1>İkimiz</h1><p style="margin:10px 0 18px">Dizileriniz, bütçeniz ve alışveriş listeniz ikinizin telefonunda da hep aynı kalsın.</p>${inp('gn', 'Adın')}`, `<button class="stub" id="gb">Ortak liste kur</button>`, `<button class="btn w1" id="gj" style="margin-top:14px">Davet linkim var</button>`]); $('#gb').onclick = create; $('#gj').onclick = askLink; }
   function askLink() { page([`<h1>Davet linki</h1><p style="margin:10px 0 18px">Eşinden gelen linki buraya yapıştır.</p>${inp('gl', 'https://…')}`, `<button class="stub" id="gb">Listeyi aç</button>`, `<button class="btn w1" id="gx" style="margin-top:14px">Geri</button>`]); $('#gb').onclick = () => { const c = codeIn($('#gl').value); c ? join(c) : toast('Bu link bir davet linkine benzemiyor'); }; $('#gx').onclick = welcome; }
   const busy = on => { const b = $('#gb'); if (b) { b.disabled = on; b.style.opacity = on ? .5 : 1; } };
   const netErr = e => { console.warn(e && e.code, e && e.message); busy(false); toast('Bağlanamadım. İnterneti kontrol edip tekrar dene.'); };
@@ -149,7 +166,7 @@ const Sync = (() => {
 window.Sync = Sync;
 /* yeni sürüm: sayfa boştayken kendini yeniler */
 let verT = 0;
-async function checkVer() { if (Date.now() - verT < 60000) return; verT = Date.now(); try { const v = (await (await fetch('surum.json?' + Date.now(), { cache: 'no-store' })).json()).v; if (v !== window.V && !pages.length && !shOn() && !$('#gate').classList.contains('on')) { flush(); setTimeout(() => location.reload(), 400); } } catch (e) { } }
+async function checkVer() { if (Date.now() - verT < 60000) return; verT = Date.now(); try { const v = (await (await fetch('surum.json?' + Date.now(), { cache: 'no-store' })).json()).v; if (v !== window.V && !pages.length && !shOn() && !$('#gate').classList.contains('on') && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) { flush(); setTimeout(() => location.reload(), 400); } } catch (e) { } }
 const _res = window.onResume; window.onResume = () => { _res(); checkVer(); };
 setInterval(() => document.hidden || checkVer(), 600000);
 window.addEventListener('hashchange', () => { const c = Sync.codeIn(location.hash); if (c && c !== S.code) location.reload(); });
